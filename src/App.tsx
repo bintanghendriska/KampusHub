@@ -39,6 +39,7 @@ const SertifikatSaya = lazy(() => import('./pages/SertifikatSaya').then(m => ({ 
 const VerifyCertificate = lazy(() => import('./pages/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
 const LupaSandi = lazy(() => import('./pages/LupaSandi').then(m => ({ default: m.LupaSandi })));
 const AturSandi = lazy(() => import('./pages/AturSandi').then(m => ({ default: m.AturSandi })));
+const VoucherEvent = lazy(() => import('./pages/VoucherEvent').then(m => ({ default: m.VoucherEvent })));
 const SyaratKetentuan = lazy(() => import('./pages/Informasi').then(m => ({ default: m.SyaratKetentuan })));
 const KebijakanRefund = lazy(() => import('./pages/Informasi').then(m => ({ default: m.KebijakanRefund })));
 const KebijakanPrivasi = lazy(() => import('./pages/Informasi').then(m => ({ default: m.KebijakanPrivasi })));
@@ -87,6 +88,7 @@ export default function App() {
             <Route path="/event/:id/scanner" element={<Guard allowedRoles={['admin', 'panitia']}><TicketScanner /></Guard>} />
             <Route path="/event/:id/analytics" element={<Guard allowedRoles={['admin', 'panitia']}><EventAnalytics /></Guard>} />
             <Route path="/event/:id/sertifikat" element={<Guard allowedRoles={['admin', 'panitia']}><SertifikatEvent /></Guard>} />
+            <Route path="/event/:id/voucher" element={<Guard allowedRoles={['admin', 'panitia']}><VoucherEvent /></Guard>} />
 
             {/* Panitia / Admin only */}
             <Route

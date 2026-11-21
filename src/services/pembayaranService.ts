@@ -40,9 +40,15 @@ async function pesanFungsi(error: unknown): Promise<string> {
  * miliknya sendiri; penyelenggara dan admin bisa membaca transaksi eventnya.
  */
 export const pembayaranService = {
-  /** Menahan kursi dan meminta token Snap. Nominalnya ditentukan server. */
-  async mulai(eventId: string): Promise<{ token: string; orderId: string }> {
-    const { data, error } = await supabase.functions.invoke(FUNGSI, { body: { aksi: 'buat', eventId } });
+  /**
+   * Menahan kursi dan meminta token Snap. Nominalnya ditentukan server:
+   * browser hanya mengirim kode vouchernya, dan potongannya dicari sendiri
+   * oleh siapkan_pembayaran dari tabel voucher.
+   */
+  async mulai(eventId: string, kodeVoucher?: string): Promise<{ token: string; orderId: string }> {
+    const { data, error } = await supabase.functions.invoke(FUNGSI, {
+      body: { aksi: 'buat', eventId, kodeVoucher: kodeVoucher || undefined },
+    });
     if (error) throw new Error(await pesanFungsi(error));
     return data as { token: string; orderId: string };
   },

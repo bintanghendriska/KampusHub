@@ -94,11 +94,11 @@ export function PanelBayar({
     }
   };
 
-  const bayar = async () => {
+  const bayar = async (kodeVoucher?: string) => {
     setMemproses(true);
     setPesan('');
     try {
-      const { token, orderId } = await pembayaranService.mulai(event.id);
+      const { token, orderId } = await pembayaranService.mulai(event.id, kodeVoucher);
       // Ringkasan ditutup sebelum jendela Midtrans terbuka di atasnya. Kalau
       // tagihan gagal dibuat, ringkasan tetap terbuka dan galatnya tampil di sana.
       onKonfirmasiTerbuka(false);
@@ -194,8 +194,10 @@ export function PanelBayar({
       <Button
         className="w-full"
         size="lg"
-        // Tagihan yang masih berjalan sudah dikonfirmasi sebelumnya, jadi langsung ke Midtrans.
-        onClick={menunggu ? bayar : bukaKonfirmasi}
+        // Tagihan yang masih berjalan sudah dikonfirmasi sebelumnya, jadi langsung
+        // ke Midtrans. Dipanggil tanpa argumen supaya objek klik tidak terkirim
+        // sebagai kode voucher; vouchernya sendiri sudah tersimpan di tagihan itu.
+        onClick={menunggu ? () => bayar() : bukaKonfirmasi}
         loading={memproses && !konfirmasiTerbuka}
         disabled={!bolehDaftar}
       >

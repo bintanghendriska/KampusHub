@@ -40,7 +40,7 @@ function halamanKelola(path: string): boolean {
     path === '/dashboard' ||
     path === '/create-event' ||
     path.startsWith('/edit-event/') ||
-    /^\/event\/[^/]+\/(scanner|analytics|sertifikat)$/.test(path)
+    /^\/event\/[^/]+\/(scanner|analytics|sertifikat|voucher)$/.test(path)
   );
 }
 

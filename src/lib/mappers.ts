@@ -24,6 +24,7 @@ import {
   StatusSertifikat,
   UserProfile,
   UserRole,
+  Voucher,
 } from '../types';
 import { ticketCode } from './ticket-code';
 
@@ -320,6 +321,9 @@ export interface PembayaranRow {
   metode: string | null;
   batas_bayar: string;
   dibayar_pada: string | null;
+  /* Belum ada sebelum migrasi 19_voucher.sql dijalankan. */
+  kode_voucher?: string | null;
+  potongan?: number | null;
   created_at: string;
 }
 
@@ -333,7 +337,39 @@ export function rowToPembayaran(row: PembayaranRow): Pembayaran {
     batasBayar: row.batas_bayar,
     dibayarPada: opsional(row.dibayar_pada),
     metode: opsional(row.metode),
+    kodeVoucher: opsional(row.kode_voucher ?? null),
+    potongan: row.potongan ?? 0,
     createdAt: row.created_at,
+  };
+}
+
+// ============================================================
+// voucher
+// ============================================================
+
+export interface VoucherRow {
+  kode: string;
+  event_id: string;
+  potongan: number;
+  kuota: number | null;
+  berlaku_sampai: string | null;
+  aktif: boolean;
+  dibuat_oleh: string | null;
+  created_at: string;
+}
+
+/** `terpakai` dihitung terpisah lewat fungsi voucher_terpakai. */
+export function rowToVoucher(row: VoucherRow, terpakai = 0): Voucher {
+  return {
+    kode: row.kode,
+    eventId: row.event_id,
+    potongan: row.potongan,
+    kuota: row.kuota ?? undefined,
+    berlakuSampai: opsional(row.berlaku_sampai),
+    aktif: row.aktif,
+    dibuatOleh: opsional(row.dibuat_oleh),
+    createdAt: row.created_at,
+    terpakai,
   };
 }
 

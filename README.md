@@ -44,7 +44,7 @@ KampusHub adalah aplikasi web terintegrasi untuk manajemen kegiatan (event) di l
    `09_peserta_umum.sql` → `10_kapasitas_daftar_tunggu.sql` → `11_pembayaran.sql` →
    `12_batas_permintaan.sql` → `13_sertifikat.sql` → `14_tiket_dan_check_in.sql` →
    `15_batas_bayar_15_menit.sql` → `16_event_publik.sql` → `17_lindungi_pembayaran.sql` →
-   `18_deskripsi_5000.sql`.
+   `18_deskripsi_5000.sql` → `19_voucher.sql`.
    Setelah itu, jalankan `supabase/tests/uji_akses.sql` untuk memastikan hak akses sudah
    benar. Hasil yang diharapkan: "Success. No rows returned".
 3. Salin **Project URL** dan **anon key** dari **Project Settings → API** ke `.env.local`.
@@ -97,6 +97,23 @@ Server key yang dibuat lewat **Generate server key** cukup diberi izin Snap Chec
 dan Expire transaction: Write. Isi juga Notification URL dan Finish Redirect URL di dasbor Production,
 karena pengaturan Sandbox tidak ikut terbawa. Kalau pembayaran ditolak, log fungsi `pembayaran`
 mencatat mode yang terbaca dan jenis kunci yang terpasang, tanpa isi kuncinya.
+
+## Voucher Potongan Harga
+
+Event berbayar bisa diberi voucher dari **Detail event → Voucher Potongan Harga**
+(`/event/:id/voucher`), oleh penyelenggara event itu atau admin. Satu kode berlaku untuk satu
+event, dengan kuota dan masa berlaku yang bisa dikosongkan.
+
+Voucher **tidak pernah mengubah `events.harga`**, hanya memotong nominal transaksi saat tagihan
+dibuat. Karena itu event yang sudah punya peserta berbayar tetap bisa diberi voucher: trigger
+`jaga_harga_event` yang mengunci harga tidak ikut tersentuh, dan peserta yang sudah membayar
+harga penuh tidak terpengaruh.
+
+Potongan dicari sendiri oleh `siapkan_pembayaran` dari tabel `voucher`; browser hanya mengirim
+kodenya, sama seperti harga yang juga tidak pernah dipercaya dari browser. Sisa bayar minimal
+Rp 1.000, karena Midtrans menolak tagihan nol dan pendaftaran gratis punya jalurnya sendiri.
+Peserta memeriksa kode lewat `periksa_voucher`, yang dibatasi 10 percobaan per menit per akun
+supaya kode tidak bisa ditebak paksa.
 
 ## Halaman Publik
 

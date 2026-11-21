@@ -38,6 +38,7 @@ describe('navigasiAktif', () => {
     expect(navigasiAktif('/event/abc/scanner')).toBe('kelola');
     expect(navigasiAktif('/event/abc/analytics')).toBe('kelola');
     expect(navigasiAktif('/event/abc/sertifikat')).toBe('kelola');
+    expect(navigasiAktif('/event/abc/voucher')).toBe('kelola');
     expect(navigasiAktif('/create-event')).toBe('kelola');
     expect(navigasiAktif('/edit-event/abc')).toBe('kelola');
   });

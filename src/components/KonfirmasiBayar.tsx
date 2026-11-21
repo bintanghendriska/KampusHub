@@ -5,13 +5,16 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, QrCode, ShieldCheck, Ticket, Wallet } from 'lucide-react';
+import { Clock, QrCode, ShieldCheck, Tag, Ticket, Wallet, X } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
+import { Input } from './ui/Input';
 import { Event, UserProfile } from '../types';
 import { labelJadwal } from '../lib/jadwal';
 import { keteranganPeserta } from '../lib/peserta';
 import { BATAS_BAYAR_MENIT, formatRupiah } from '../lib/pembayaran';
+import { galatKode, normalisasiKode } from '../lib/voucher';
+import { voucherService } from '../services/voucherService';
 
 /**
  * Langkah pertama event berbayar: ringkasan pesanan satu layar penuh sebelum
@@ -27,16 +30,58 @@ export function KonfirmasiBayar({
   onBatal,
   onBayar,
 }: {
-  event: Pick<Event, 'title' | 'date' | 'endDate' | 'location' | 'organizerName' | 'harga'>;
+  event: Pick<Event, 'id' | 'title' | 'date' | 'endDate' | 'location' | 'organizerName' | 'harga'>;
   profil: Pick<UserProfile, 'name' | 'email' | 'jenisPeserta' | 'asalInstansi' | 'fakultas' | 'jurusan' | 'angkatan'>;
   memproses: boolean;
   /** Galat dari langkah sebelumnya, misalnya Midtrans menolak transaksi. */
   pesan: string;
   onBatal: () => void;
-  onBayar: () => void;
+  /** Kode voucher yang terpakai ikut dikirim; potongannya tetap dihitung server. */
+  onBayar: (kodeVoucher?: string) => void;
 }) {
   const [setuju, setSetuju] = useState(false);
-  const harga = formatRupiah(event.harga ?? 0);
+  const [kode, setKode] = useState('');
+  const [memeriksa, setMemeriksa] = useState(false);
+  const [galatVoucher, setGalatVoucher] = useState('');
+  /** Voucher yang sudah lolos pemeriksaan; potongannya tetap diperiksa ulang server. */
+  const [dipakai, setDipakai] = useState<{ kode: string; potongan: number; totalBayar: number } | null>(null);
+
+  const hargaPenuh = event.harga ?? 0;
+  const harga = formatRupiah(hargaPenuh);
+  const total = formatRupiah(dipakai ? dipakai.totalBayar : hargaPenuh);
+
+  const pakaiVoucher = async () => {
+    const salah = galatKode(kode);
+    if (salah) {
+      setGalatVoucher(salah);
+      return;
+    }
+    setMemeriksa(true);
+    setGalatVoucher('');
+    try {
+      const hasil = await voucherService.periksa(event.id, kode);
+      if (hasil.sah && hasil.kode) {
+        setDipakai({
+          kode: hasil.kode,
+          potongan: hasil.potongan ?? 0,
+          totalBayar: hasil.totalBayar ?? hargaPenuh,
+        });
+      } else {
+        setDipakai(null);
+        setGalatVoucher(hasil.alasan ?? 'Kode voucher tidak bisa dipakai.');
+      }
+    } catch (err) {
+      setGalatVoucher(err instanceof Error ? err.message : 'Gagal memeriksa voucher. Coba lagi.');
+    } finally {
+      setMemeriksa(false);
+    }
+  };
+
+  const lepasVoucher = () => {
+    setDipakai(null);
+    setKode('');
+    setGalatVoucher('');
+  };
 
   return (
     <Modal
@@ -82,10 +127,73 @@ export function KonfirmasiBayar({
             <span className="text-ink/70">Biaya layanan</span>
             <span className="font-semibold text-ink">Gratis</span>
           </div>
+          {dipakai && (
+            <div className="mt-1.5 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-ink">
+                <Tag size={16} aria-hidden="true" /> Voucher {dipakai.kode}
+              </span>
+              <span className="font-semibold tabular-nums text-ink">
+                &minus; {formatRupiah(dipakai.potongan)}
+              </span>
+            </div>
+          )}
           <div className="mt-3 flex items-center justify-between gap-3 border-t-2 border-dashed border-ink/20 pt-3">
             <span className="font-bold text-ink">Total bayar</span>
-            <span className="font-editorial text-2xl font-extrabold tabular-nums text-ink">{harga}</span>
+            <span className="font-editorial text-2xl font-extrabold tabular-nums text-ink">{total}</span>
           </div>
+        </section>
+
+        <section aria-label="Kode voucher" className="text-sm">
+          {dipakai ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border-2 border-daun bg-daun/10 p-3">
+              <span className="flex items-center gap-2 font-bold text-ink">
+                <Tag size={16} aria-hidden="true" />
+                Voucher {dipakai.kode} dipakai
+              </span>
+              <button
+                type="button"
+                onClick={lepasVoucher}
+                disabled={memproses}
+                className="flex min-h-10 items-center gap-1 rounded-md px-2 text-xs font-bold text-ink/70 underline hover:text-ink disabled:opacity-50"
+              >
+                <X size={14} aria-hidden="true" /> Lepas
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-end gap-2">
+                <Input
+                  label="Punya kode voucher?"
+                  value={kode}
+                  onChange={e => setKode(normalisasiKode(e.target.value))}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      pakaiVoucher();
+                    }
+                  }}
+                  placeholder="Contoh: MILAD10"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={memproses}
+                />
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={pakaiVoucher}
+                  loading={memeriksa}
+                  disabled={memproses || kode.length === 0}
+                  className="shrink-0"
+                >
+                  Pakai
+                </Button>
+              </div>
+              {galatVoucher
+                ? <p className="mading-alert" role="alert">{galatVoucher}</p>
+                : <p className="text-xs text-ink/60">Kosongkan saja kalau tidak punya kode.</p>}
+            </div>
+          )}
         </section>
 
         <section aria-label="Metode pembayaran" className="text-sm">
@@ -152,8 +260,13 @@ export function KonfirmasiBayar({
             <Button variant="outline" className="flex-1" onClick={onBatal} disabled={memproses}>
               Kembali
             </Button>
-            <Button className="flex-[2]" onClick={onBayar} loading={memproses} disabled={!setuju}>
-              Bayar {harga}
+            <Button
+              className="flex-[2]"
+              onClick={() => onBayar(dipakai?.kode)}
+              loading={memproses}
+              disabled={!setuju}
+            >
+              Bayar {total}
             </Button>
           </div>
           <p className="text-center text-xs text-ink/60">

@@ -61,6 +61,15 @@ function jenisKunci(kunci: string): string {
   return 'format tidak dikenal';
 }
 
+// Nama item di Midtrans dibatasi 50 karakter. Kode vouchernya didahulukan,
+// lalu judulnya dipotong sesuai sisa ruang, supaya keterangan voucher tidak
+// ikut hilang pada event yang judulnya panjang.
+function namaItem(judul: string, kodeVoucher?: string | null): string {
+  if (!kodeVoucher) return judul.slice(0, 50);
+  const akhiran = ` (voucher ${kodeVoucher})`;
+  return (judul.slice(0, Math.max(0, 50 - akhiran.length)) + akhiran).slice(0, 50);
+}
+
 // Harus sama dengan statusDariMidtrans di src/lib/pembayaran.ts (yang punya test).
 function statusDariMidtrans(transaksi?: string, fraud?: string): 'lunas' | 'gagal' | 'kedaluwarsa' | null {
   if (transaksi === 'settlement') return 'lunas';
@@ -70,11 +79,21 @@ function statusDariMidtrans(transaksi?: string, fraud?: string): 'lunas' | 'gaga
   return null;
 }
 
-async function buat(server: SupabaseClient, userId: string, eventId: string, serverKey: string): Promise<Response> {
+async function buat(
+  server: SupabaseClient,
+  userId: string,
+  eventId: string,
+  serverKey: string,
+  kodeVoucher?: string | null,
+): Promise<Response> {
+  // Yang dikirim hanya kodenya. Potongan dicari siapkan_pembayaran dari tabel
+  // voucher, dengan alasan yang sama seperti harga: nominal yang datang dari
+  // browser tidak boleh dipercaya.
   const { data, error } = await server.rpc('siapkan_pembayaran', {
     p_event_id: eventId,
     p_user_id: userId,
     p_order_id: `KH-${crypto.randomUUID()}`,
+    p_kode_voucher: kodeVoucher ?? null,
   });
   if (error) return jawab({ error: error.message }, 400);
 
@@ -90,8 +109,17 @@ async function buat(server: SupabaseClient, userId: string, eventId: string, ser
     },
     body: JSON.stringify({
       transaction_details: { order_id: data.orderId, gross_amount: data.jumlah },
+      // Satu baris berisi nominal akhir, bukan tiket penuh ditambah baris
+      // potongan bernilai negatif: jumlah item_details wajib sama persis
+      // dengan gross_amount, dan satu baris menutup kemungkinan selisih.
+      // Kode vouchernya ikut di nama supaya terbaca di riwayat Midtrans.
       item_details: [
-        { id: eventId.slice(0, 50), price: data.jumlah, quantity: 1, name: String(data.judul).slice(0, 50) },
+        {
+          id: eventId.slice(0, 50),
+          price: data.jumlah,
+          quantity: 1,
+          name: namaItem(String(data.judul), data.kodeVoucher),
+        },
       ],
       customer_details: { first_name: String(data.nama).slice(0, 255), email: data.email },
       expiry: { unit: 'minutes', duration: BATAS_BAYAR_MENIT },
@@ -182,7 +210,7 @@ async function tanyaStatus(orderId: string, serverKey: string): Promise<StatusMi
 async function ganti(server: SupabaseClient, userId: string, orderId: string, serverKey: string): Promise<Response> {
   const { data: bayar } = await server
     .from('pembayaran')
-    .select('user_id, event_id, status, snap_token')
+    .select('user_id, event_id, status, snap_token, kode_voucher')
     .eq('order_id', orderId)
     .maybeSingle();
   if (!bayar || bayar.user_id !== userId) return jawab({ error: 'Transaksi tidak ditemukan.' }, 404);
@@ -225,7 +253,9 @@ async function ganti(server: SupabaseClient, userId: string, orderId: string, se
   });
   if (error) return jawab({ error: error.message }, 400);
 
-  return buat(server, userId, bayar.event_id, serverKey);
+  // Vouchernya ikut ke order baru, kalau tidak peserta kehilangan potongannya
+  // hanya karena berganti metode pembayaran.
+  return buat(server, userId, bayar.event_id, serverKey, bayar.kode_voucher);
 }
 
 Deno.serve(async (req) => {
@@ -246,7 +276,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await pengguna.auth.getUser();
   if (!user) return jawab({ error: 'Harus masuk terlebih dahulu.' }, 401);
 
-  let isi: { aksi?: string; eventId?: string; orderId?: string };
+  let isi: { aksi?: string; eventId?: string; orderId?: string; kodeVoucher?: string };
   try {
     isi = await req.json();
   } catch {
@@ -254,7 +284,9 @@ Deno.serve(async (req) => {
   }
 
   const server = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  if (isi.aksi === 'buat' && isi.eventId) return buat(server, user.id, isi.eventId, serverKey);
+  if (isi.aksi === 'buat' && isi.eventId) {
+    return buat(server, user.id, isi.eventId, serverKey, isi.kodeVoucher ?? null);
+  }
   if (isi.aksi === 'cek' && isi.orderId) return cek(server, user.id, isi.orderId, serverKey);
   if (isi.aksi === 'ganti' && isi.orderId) return ganti(server, user.id, isi.orderId, serverKey);
   return jawab({ error: 'Aksi tidak dikenal.' }, 400);

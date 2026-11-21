@@ -20,13 +20,52 @@ export interface Pembayaran {
   orderId: string;
   eventId: string;
   userId: string;
+  /** Nominal yang ditagih, yaitu harga event dikurangi potongan voucher. */
   jumlah: number;
   status: StatusPembayaran;
   /** Kursi ditahan sampai waktu ini selama status masih menunggu. */
   batasBayar: string;
   dibayarPada?: string;
   metode?: string;
+  /** Kode voucher yang dipakai, atau kosong kalau membayar harga penuh. */
+  kodeVoucher?: string;
+  potongan: number;
   createdAt: string;
+}
+
+/**
+ * Voucher potongan harga untuk satu event berbayar. Dibuat penyelenggara
+ * event itu atau admin; peserta tidak bisa membaca daftarnya, hanya menguji
+ * satu kode lewat voucherService.periksa.
+ */
+export interface Voucher {
+  kode: string;
+  eventId: string;
+  potongan: number;
+  /** Kosong berarti tanpa batas pemakaian. */
+  kuota?: number;
+  /** Kosong berarti berlaku sampai pendaftaran event ditutup. */
+  berlakuSampai?: string;
+  aktif: boolean;
+  dibuatOleh?: string;
+  createdAt: string;
+  /** Jumlah transaksi menunggu dan lunas yang memakai kode ini. */
+  terpakai: number;
+}
+
+/**
+ * Hasil pemeriksaan kode voucher sebelum tagihan dibuat. Ditulis sebagai satu
+ * bentuk dengan kolom opsional, bukan union bertanda, karena proyek ini tidak
+ * menyalakan `strict` sehingga penyempitan tipe lewat `sah` tidak bekerja.
+ */
+export interface HasilVoucher {
+  sah: boolean;
+  /** Terisi saat sah: kode yang sudah dirapikan, potongan, dan sisa bayar. */
+  kode?: string;
+  potongan?: number;
+  totalBayar?: number;
+  /** Terisi saat tidak sah: kalimat yang bisa ditampilkan apa adanya. */
+  alasan?: string;
 }
 
 export type StatusSertifikat = 'perlu_konfirmasi' | 'menunggu' | 'diproses' | 'jadi' | 'gagal';
