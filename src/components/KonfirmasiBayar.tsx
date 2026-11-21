@@ -89,9 +89,15 @@ export function KonfirmasiBayar({
       onClose={memproses ? () => {} : onBatal}
       label="Konfirmasi pembayaran"
       // Ponsel: satu layar penuh. Layar besar: kartu di tengah.
-      className="flex h-dvh max-h-dvh max-w-lg flex-col rounded-t-none sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl"
+      //
+      // Kartunya sendiri tidak menggulir (overflow-hidden). Yang menggulir
+      // hanya isi di dalamnya, sedangkan bar tombol duduk di luar daerah
+      // gulir sebagai saudara kandungnya. Sebelumnya bar itu memakai sticky
+      // di dalam daerah gulir, sehingga kotak persetujuan di atasnya selalu
+      // tertutup separuh dan tidak bisa digulir melewatinya.
+      className="flex h-dvh max-h-dvh max-w-lg flex-col overflow-hidden rounded-t-none sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl"
     >
-      <div className="flex min-h-full flex-1 flex-col gap-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain pb-1">
         <div className="pr-8">
           <p className="eyebrow mb-1">Konfirmasi pendaftaran · langkah 1 dari 2</p>
           <h3 className="editorial-title text-2xl leading-tight text-ink sm:text-3xl">{event.title}</h3>
@@ -198,7 +204,9 @@ export function KonfirmasiBayar({
 
         <section aria-label="Metode pembayaran" className="text-sm">
           <p className="eyebrow mb-2">Metode pembayaran · dipilih di langkah berikutnya</p>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          {/* Dua kolom sejak layar terkecil: ditumpuk membuat isi dialog
+              terlalu panjang di ponsel, padahal keduanya hanya keterangan. */}
+          <ul className="grid grid-cols-2 gap-2">
             <li className="flex items-start gap-2 rounded-lg border-2 border-ink/20 p-3">
               <QrCode size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
@@ -253,28 +261,28 @@ export function KonfirmasiBayar({
         </label>
 
         {pesan && <p className="mading-alert" role="alert">{pesan}</p>}
+      </div>
 
-        {/* Tombol menempel di bawah layar ponsel supaya selalu terjangkau jempol. */}
-        <div className="sticky bottom-0 mt-auto space-y-2 bg-white pt-2">
-          <div className="flex gap-3">
-            <Button variant="outline" className="flex-1" onClick={onBatal} disabled={memproses}>
-              Kembali
-            </Button>
-            <Button
-              className="flex-[2]"
-              onClick={() => onBayar(dipakai?.kode)}
-              loading={memproses}
-              disabled={!setuju}
-            >
-              Bayar {total}
-            </Button>
-          </div>
-          <p className="text-center text-xs text-ink/60">
-            {setuju
-              ? 'Jendela pembayaran Midtrans akan terbuka setelah Anda menekan Bayar.'
-              : 'Centang persetujuan di atas untuk melanjutkan.'}
-          </p>
+      {/* Bar tombol: selalu terlihat di bawah, di luar daerah gulir. */}
+      <div className="shrink-0 space-y-2 border-t-2 border-ink/10 bg-white pt-3">
+        <div className="flex gap-3">
+          <Button variant="outline" className="flex-1" onClick={onBatal} disabled={memproses}>
+            Kembali
+          </Button>
+          <Button
+            className="flex-[2]"
+            onClick={() => onBayar(dipakai?.kode)}
+            loading={memproses}
+            disabled={!setuju}
+          >
+            Bayar {total}
+          </Button>
         </div>
+        <p className="text-center text-xs text-ink/60">
+          {setuju
+            ? 'Jendela pembayaran Midtrans akan terbuka setelah Anda menekan Bayar.'
+            : 'Centang persetujuan di atas untuk melanjutkan.'}
+        </p>
       </div>
     </Modal>
   );
