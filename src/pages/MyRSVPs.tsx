@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown } from 'lucide-react';
+import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
@@ -8,7 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { rsvpService } from '../services/rsvpService';
 import { eventService } from '../services/eventService';
 import { PembayaranMenunggu, pembayaranService } from '../services/pembayaranService';
-import { Event, Pembayaran, RSVP } from '../types';
+import { Event, Pembayaran, RSVP, RSVPStatus } from '../types';
 import { Button } from '../components/ui/Button';
 import { StatusPill } from '../components/ui/StatusPill';
 import { isEligibleForCertificate } from '../lib/certificate';
@@ -71,8 +71,19 @@ function TicketModal({
   const event = rsvp.event!;
   const style = getCategoryStyle(event.category);
   const date = new Date(event.date);
-  const checkedIn = rsvp.status === 'checked-in';
   const phase = getEventPhase(event);
+
+  /*
+   * Status diikuti langsung selama tiket terbuka. Peserta berdiri di meja
+   * penerima tamu sambil menatap layarnya, jadi begitu panitia memindai, QR
+   * berganti sendiri menjadi cap hadir tanpa ia perlu memuat ulang halaman.
+   * Tabel rsvps mulai disiarkan di migrasi 20.
+   */
+  const [statusLangsung, setStatusLangsung] = useState<RSVPStatus>(rsvp.status ?? 'registered');
+  const [jamHadir, setJamHadir] = useState<string | undefined>(rsvp.checkedInAt);
+  const [baruSaja, setBaruSaja] = useState(false);
+  const statusSebelumnya = useRef<RSVPStatus>(rsvp.status ?? 'registered');
+  const checkedIn = statusLangsung === 'checked-in';
   const nama = holderName ?? rsvp.userName;
   // QR berisi kode tiket acak. Sebelum migrasi 14 dijalankan kodenya belum
   // ada, jadi QR memakai kode lama supaya check-in tetap bisa.
@@ -92,6 +103,21 @@ function TicketModal({
     });
     return () => { batal = true; };
   }, [event, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    return rsvpService.subscribeUserRSVP(event.id, userId, terbaru => {
+      if (!terbaru) return;
+      // Cap "baru saja" hanya untuk perpindahan yang terjadi di depan mata,
+      // bukan untuk tiket yang memang sudah berstatus hadir saat dibuka.
+      if (statusSebelumnya.current !== 'checked-in' && terbaru.status === 'checked-in') {
+        setBaruSaja(true);
+      }
+      statusSebelumnya.current = terbaru.status;
+      setStatusLangsung(terbaru.status);
+      setJamHadir(terbaru.checkedInAt);
+    });
+  }, [event.id, userId]);
 
   const simpanTiket = async () => {
     const qr = wadahQrRef.current?.querySelector('canvas');
@@ -143,16 +169,34 @@ function TicketModal({
       </div>
 
       <div className="bg-white px-6 pb-6 space-y-4 text-center rounded-b-[10px]">
-        <div className={cn('inline-block rounded-lg border-2 border-ink bg-white p-3', phase === 'past' && !checkedIn && 'opacity-40')}>
-          <QRCodeSVG
-            value={isiQr}
-            size={196}
-            bgColor="#ffffff"
-            fgColor="#121212"
-            level="Q"
-            includeMargin={false}
-          />
-        </div>
+        {checkedIn ? (
+          /* QR tidak diperlukan lagi setelah hadir tercatat, jadi digantikan
+             cap supaya peserta langsung yakin tanpa membaca tulisan kecil. */
+          <div
+            className="pop-in inline-flex flex-col items-center gap-1 rounded-xl border-[3px] border-ink bg-daun px-6 py-5 text-ink shadow-sticker-lg motion-reduce:animate-none"
+            role="status"
+          >
+            <CheckCircle2 size={40} aria-hidden="true" />
+            <span className="font-editorial text-3xl font-extrabold uppercase tracking-wider">Hadir</span>
+            {jamHadir && (
+              <span className="stamp text-ink/80">
+                {format(new Date(jamHadir), 'd MMM yyyy · HH.mm', { locale: localeId })} WIB
+              </span>
+            )}
+            {baruSaja && <span className="text-xs font-bold text-ink/80">Baru saja dicatat panitia</span>}
+          </div>
+        ) : (
+          <div className={cn('inline-block rounded-lg border-2 border-ink bg-white p-3', phase === 'past' && 'opacity-40')}>
+            <QRCodeSVG
+              value={isiQr}
+              size={196}
+              bgColor="#ffffff"
+              fgColor="#121212"
+              level="Q"
+              includeMargin={false}
+            />
+          </div>
+        )}
 
         {/* Salinan QR ukuran besar, hanya untuk gambar tiket yang disimpan. */}
         <div ref={wadahQrRef} className="hidden" aria-hidden="true">
@@ -173,7 +217,7 @@ function TicketModal({
           </div>
           <div>
             <dt className="eyebrow">Status</dt>
-            <dd className="mt-0.5"><StatusPill status={rsvp.status ?? 'registered'} /></dd>
+            <dd className="mt-0.5"><StatusPill status={statusLangsung} /></dd>
           </div>
         </dl>
 

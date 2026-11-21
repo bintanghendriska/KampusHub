@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { logDbError, throwDbError, OperationType } from '../lib/error-handler';
 import { RsvpRow, rowToRsvp } from '../lib/mappers';
 import { HasilVerifikasi, bacaHasilVerifikasi } from '../lib/certificate';
+import { namaKanal } from '../lib/kanal';
 import { HasilCheckIn, RSVP, RSVPStatus } from '../types';
 
 /**
@@ -99,6 +100,27 @@ export const rsvpService = {
 
   async checkUserRSVP(eventId: string, userId: string): Promise<boolean> {
     return (await this.getUserRSVP(eventId, userId)) !== null;
+  },
+
+  /**
+   * Mengikuti perubahan pendaftaran milik sendiri selama layar e-tiket
+   * terbuka, supaya QR berganti menjadi cap hadir pada detik yang sama
+   * panitia memindainya. Tabel rsvps mulai disiarkan di migrasi 20; siarannya
+   * tetap tunduk pada aturan baca, jadi yang sampai hanya baris sendiri.
+   *
+   * Mengembalikan fungsi pemberhenti, sama seperti subscribe di service lain.
+   */
+  subscribeUserRSVP(eventId: string, userId: string, callback: (rsvp: RSVP | null) => void) {
+    const channel = supabase
+      .channel(namaKanal(`rsvp-${eventId}-${userId}`))
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: TABLE, filter: `event_id=eq.${eventId}` },
+        () => { void this.getUserRSVP(eventId, userId).then(callback); },
+      )
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
   },
 
   /**
