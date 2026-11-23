@@ -88,9 +88,18 @@ export function EventCard({ event, tilt = 0, index }: EventCardProps) {
         index !== undefined && 'rise-in'
       )}
     >
-      {/* Area poster: gambar kecil di ponsel, poster 16:9 di layar lebar. */}
+      {/*
+        * Area poster: gambar kecil di ponsel, poster 16:9 di layar lebar.
+        *
+        * Sudutnya ditulis satu per satu, bukan rounded-l lalu rounded-t.
+        * Keduanya sama-sama mengatur sudut kiri atas, dan yang menang
+        * ditentukan urutan di stylesheet, bukan urutan di atribut class.
+        * Akibatnya sudut kiri atas poster sempat tetap runcing dan menyembul
+        * dari lengkung kartu. Radiusnya 10px, yaitu 12px milik kartu dikurangi
+        * tebal garis tepinya.
+        */}
       {event.posterUrl ? (
-        <div className="relative w-24 shrink-0 overflow-hidden rounded-l-[10px] border-r-2 border-ink sm:aspect-video sm:w-auto sm:rounded-l-none sm:rounded-t-[10px] sm:border-r-0 sm:border-b-2">
+        <div className="relative w-24 shrink-0 overflow-hidden rounded-tl-[10px] rounded-bl-[10px] border-r-2 border-ink sm:aspect-video sm:w-auto sm:rounded-bl-none sm:rounded-tr-[10px] sm:border-r-0 sm:border-b-2">
           <GambarPoster
             src={event.posterUrl}
             className="absolute inset-0 h-full w-full sm:relative"
@@ -106,8 +115,9 @@ export function EventCard({ event, tilt = 0, index }: EventCardProps) {
       ) : (
         <div
           className={cn(
-            'relative flex w-24 shrink-0 flex-col items-center justify-center overflow-hidden rounded-l-[10px] border-r-2 border-ink',
-            'sm:aspect-video sm:w-auto sm:items-stretch sm:justify-between sm:rounded-l-none sm:rounded-t-[10px] sm:border-r-0 sm:border-b-2 sm:p-4',
+            // Sudut ditulis satu per satu, alasannya sama dengan area poster di atas.
+            'relative flex w-24 shrink-0 flex-col items-center justify-center overflow-hidden rounded-tl-[10px] rounded-bl-[10px] border-r-2 border-ink',
+            'sm:aspect-video sm:w-auto sm:items-stretch sm:justify-between sm:rounded-bl-none sm:rounded-tr-[10px] sm:border-r-0 sm:border-b-2 sm:p-4',
             style.poster,
             style.text
           )}
