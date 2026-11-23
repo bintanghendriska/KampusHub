@@ -13,6 +13,7 @@ import { Button } from '../components/ui/Button';
 import { StatusPill } from '../components/ui/StatusPill';
 import { isEligibleForCertificate } from '../lib/certificate';
 import { Modal } from '../components/ui/Modal';
+import { KartuGrupWA } from '../components/KartuGrupWA';
 import { KonfirmasiBatalDaftar } from '../components/KonfirmasiBatalDaftar';
 import { eventBerbayar, formatRupiah, labelMetodeBayar } from '../lib/pembayaran';
 import { formatKodeTiket } from '../lib/ticket-code';
@@ -268,6 +269,10 @@ function TicketModal({
           )}
         </div>
         {pesanSimpan && <p className="mading-alert" role="alert">{pesanSimpan}</p>}
+
+        {/* Rumah permanen tautan grup. Layar sukses setelah mendaftar hanya
+            lewat sekali, sedangkan e-tiket dibuka berulang sampai hari-H. */}
+        <KartuGrupWA eventId={event.id} />
 
         {checkedIn ? (
           <div className="rounded-lg border-2 border-ink bg-daun/30 p-3 text-sm font-semibold text-ink">

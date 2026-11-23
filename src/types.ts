@@ -54,6 +54,17 @@ export interface Voucher {
 }
 
 /**
+ * Tautan grup WhatsApp sebuah event. Hanya terbaca oleh pemegang kursi
+ * (terdaftar atau hadir), penyelenggara, dan admin; lihat 21_grup_event.sql.
+ */
+export interface GrupEvent {
+  eventId: string;
+  tautan: string;
+  catatan?: string;
+  diperbaruiPada: string;
+}
+
+/**
  * Hasil pemeriksaan kode voucher sebelum tagihan dibuat. Ditulis sebagai satu
  * bentuk dengan kolom opsional, bukan union bertanda, karena proyek ini tidak
  * menyalakan `strict` sehingga penyempitan tipe lewat `sah` tidak bekerja.

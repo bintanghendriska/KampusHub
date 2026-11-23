@@ -7,6 +7,7 @@ import {
   Comment,
   DasarSertifikat,
   Event,
+  GrupEvent,
   EventStatus,
   HurufSertifikat,
   JenisPeserta,
@@ -340,6 +341,26 @@ export function rowToPembayaran(row: PembayaranRow): Pembayaran {
     kodeVoucher: opsional(row.kode_voucher ?? null),
     potongan: row.potongan ?? 0,
     createdAt: row.created_at,
+  };
+}
+
+// ============================================================
+// grup_event
+// ============================================================
+
+export interface GrupEventRow {
+  event_id: string;
+  tautan: string;
+  catatan: string | null;
+  diperbarui_pada: string;
+}
+
+export function rowToGrupEvent(row: GrupEventRow): GrupEvent {
+  return {
+    eventId: row.event_id,
+    tautan: row.tautan,
+    catatan: opsional(row.catatan),
+    diperbaruiPada: row.diperbarui_pada,
   };
 }
 

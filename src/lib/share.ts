@@ -37,6 +37,20 @@ function copyFallback(text: string): boolean {
 }
 
 /**
+ * Salin satu teks ke papan klip, dengan cadangan untuk peramban yang menolak
+ * Clipboard API. Mengembalikan true kalau berhasil, supaya pemanggilnya bisa
+ * menampilkan keterangan "tersalin" hanya saat memang tersalin.
+ */
+export async function salinTeks(teks: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(teks);
+    return true;
+  } catch {
+    return copyFallback(teks);
+  }
+}
+
+/**
  * Bagikan event: pakai menu bagikan bawaan HP kalau tersedia (WhatsApp, dll),
  * kalau tidak, tautannya disalin ke papan klip.
  */
@@ -53,12 +67,5 @@ export async function shareEvent(event: Event, url: string): Promise<ShareResult
     }
   }
 
-  const pesan = `${text} ${url}`;
-
-  try {
-    await navigator.clipboard.writeText(pesan);
-    return 'copied';
-  } catch {
-    return copyFallback(pesan) ? 'copied' : 'failed';
-  }
+  return (await salinTeks(`${text} ${url}`)) ? 'copied' : 'failed';
 }

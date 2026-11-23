@@ -23,6 +23,8 @@ import { CATEGORIES } from '../constants';
 import { Event, EventStatus } from '../types';
 import { cn } from '../lib/utils';
 import { BATAS_DESKRIPSI, BATAS_JUDUL, galatDeskripsi, jumlahKarakter } from '../lib/batas-event';
+import { BATAS_CATATAN_GRUP, galatCatatanGrup, galatTautanGrup } from '../lib/grup-wa';
+import { grupService } from '../services/grupService';
 
 const fieldLabel = 'block text-xs font-bold text-ink uppercase tracking-wider';
 // text-base di ponsel: Safari memperbesar layar kalau huruf kolom di bawah 16px.
@@ -61,6 +63,17 @@ export function CreateEvent() {
     harga: '',
   });
 
+  /*
+   * Tautan grup disimpan di tabel terpisah, bukan sebagai kolom event, supaya
+   * tidak terbaca semua pengguna terdaftar lewat API. Karena itu nilainya
+   * dipegang di luar formData dan disimpan lewat panggilan tersendiri setelah
+   * eventnya tersimpan. Event yang sudah tayang pun bisa ditambahi tautan:
+   * menyimpannya tidak menyentuh baris event, jadi tidak memicu notifikasi
+   * "event berubah" kepada peserta.
+   */
+  const [tautanGrup, setTautanGrup] = useState('');
+  const [catatanGrup, setCatatanGrup] = useState('');
+
   useEffect(() => {
     async function fetchEvent() {
       if (id) {
@@ -85,6 +98,11 @@ export function CreateEvent() {
             });
             setStatusAsal(event.status);
             setAlasanPenolakan(event.alasanPenolakan);
+            const grup = await grupService.untukEvent(id);
+            if (grup) {
+              setTautanGrup(grup.tautan);
+              setCatatanGrup(grup.catatan ?? '');
+            }
           }
         } catch (err) {
           console.error(err);
@@ -98,6 +116,15 @@ export function CreateEvent() {
   }, [id]);
 
   const jumlahDeskripsi = jumlahKarakter(formData.description);
+
+  /** Menyimpan tautan grup, atau menghapusnya kalau kolomnya dikosongkan. */
+  const simpanGrup = async (eventId: string) => {
+    if (tautanGrup.trim()) {
+      await grupService.simpan(eventId, tautanGrup, catatanGrup);
+    } else {
+      await grupService.hapus(eventId);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +145,15 @@ export function CreateEvent() {
     if (galatHargaKirim) {
       setError(galatHargaKirim);
       return;
+    }
+
+    // Kolom grup boleh kosong; yang diperiksa hanya kalau diisi.
+    if (tautanGrup.trim()) {
+      const galatGrup = galatTautanGrup(tautanGrup) ?? galatCatatanGrup(catatanGrup);
+      if (galatGrup) {
+        setError(galatGrup);
+        return;
+      }
     }
 
     setLoading(true);
@@ -144,6 +180,7 @@ export function CreateEvent() {
 
       if (isEditing && id) {
         await eventService.updateEvent(id, eventPayload);
+        await simpanGrup(id);
         if (statusAsal === 'rejected') {
           await eventService.resubmitEvent(id);
           showToast('Perbaikan tersimpan dan event diajukan ulang ke admin.');
@@ -152,11 +189,12 @@ export function CreateEvent() {
         }
         navigate(`/event/${id}`);
       } else {
-        await eventService.createEvent({
+        const idBaru = await eventService.createEvent({
           ...eventPayload,
           organizerId: profile.uid,
           organizerName: profile.name,
         });
+        if (idBaru) await simpanGrup(idBaru);
         showToast('Event berhasil dibuat dan menunggu persetujuan admin.');
         navigate('/');
       }
@@ -442,6 +480,36 @@ export function CreateEvent() {
               </p>
               {deadlineSetelahMulai && (
                 <p className="mading-alert">Batas waktu pendaftaran melewati waktu mulai event. Perbaiki dulu supaya tidak membingungkan peserta.</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Input
+                label="Tautan Grup WhatsApp (Opsional)"
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://chat.whatsapp.com/..."
+                value={tautanGrup}
+                onChange={(e) => setTautanGrup(e.target.value)}
+              />
+              <p className="text-xs text-ink/60">
+                Hanya terlihat oleh peserta yang sudah punya kursi, jadi untuk event berbayar baru muncul
+                setelah pembayarannya lunas. Ambil dari grup lewat Undang ke grup, lalu Salin tautan.
+                Kosongkan untuk menghapus tautan yang tersimpan.
+              </p>
+              {tautanGrup.trim() && galatTautanGrup(tautanGrup) && (
+                <p className="mading-alert">{galatTautanGrup(tautanGrup)}</p>
+              )}
+              {tautanGrup.trim() && !galatTautanGrup(tautanGrup) && (
+                <Input
+                  label="Catatan Grup (Opsional)"
+                  placeholder="Contoh: Grup peserta, pengumuman teknis dibagikan di sini"
+                  maxLength={BATAS_CATATAN_GRUP}
+                  value={catatanGrup}
+                  onChange={(e) => setCatatanGrup(e.target.value)}
+                />
               )}
             </div>
 

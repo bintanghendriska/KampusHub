@@ -19,6 +19,7 @@ import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Avatar } from '../components/ui/Avatar';
+import { KartuGrupWA } from '../components/KartuGrupWA';
 import { ReviewSection } from '../components/ReviewSection';
 import { RejectEventModal } from '../components/RejectEventModal';
 import { getQuotaSticker } from '../components/EventCard';
@@ -613,10 +614,16 @@ export function EventDetail() {
           )}
 
           {myRsvp && myRsvp.status !== 'waitlist' && (
-            <Link to="/my-rsvps" className="mading-note flex items-center gap-2 hover:bg-stabilo">
-              <Ticket size={16} className="shrink-0" />
-              <span>Anda terdaftar. <span className="underline decoration-2 underline-offset-2">Lihat e-tiket</span></span>
-            </Link>
+            <>
+              <Link to="/my-rsvps" className="mading-note flex items-center gap-2 hover:bg-stabilo">
+                <Ticket size={16} className="shrink-0" />
+                <span>Anda terdaftar. <span className="underline decoration-2 underline-offset-2">Lihat e-tiket</span></span>
+              </Link>
+              {/* Tampil tepat setelah pendaftaran atau pembayaran berhasil,
+                  saat perhatian peserta paling tinggi. Rumah permanennya
+                  tetap e-tiket, karena halaman ini mudah ditinggalkan. */}
+              <KartuGrupWA eventId={event.id} />
+            </>
           )}
 
           {!myRsvp && halangan && (

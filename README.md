@@ -44,7 +44,8 @@ KampusHub adalah aplikasi web terintegrasi untuk manajemen kegiatan (event) di l
    `09_peserta_umum.sql` → `10_kapasitas_daftar_tunggu.sql` → `11_pembayaran.sql` →
    `12_batas_permintaan.sql` → `13_sertifikat.sql` → `14_tiket_dan_check_in.sql` →
    `15_batas_bayar_15_menit.sql` → `16_event_publik.sql` → `17_lindungi_pembayaran.sql` →
-   `18_deskripsi_5000.sql` → `19_voucher.sql`.
+   `18_deskripsi_5000.sql` → `19_voucher.sql` → `20_notifikasi_check_in.sql` →
+   `21_grup_event.sql`.
    Setelah itu, jalankan `supabase/tests/uji_akses.sql` untuk memastikan hak akses sudah
    benar. Hasil yang diharapkan: "Success. No rows returned".
 3. Salin **Project URL** dan **anon key** dari **Project Settings → API** ke `.env.local`.
@@ -114,6 +115,29 @@ kodenya, sama seperti harga yang juga tidak pernah dipercaya dari browser. Sisa 
 Rp 1.000, karena Midtrans menolak tagihan nol dan pendaftaran gratis punya jalurnya sendiri.
 Peserta memeriksa kode lewat `periksa_voucher`, yang dibatasi 10 percobaan per menit per akun
 supaya kode tidak bisa ditebak paksa.
+
+## Grup WhatsApp Event
+
+Panitia bisa menempelkan tautan undangan grup WhatsApp dari formulir **Buat** atau **Edit event**,
+sifatnya opsional. Event yang sudah tayang pun bisa ditambahi belakangan: tautannya disimpan di
+tabel `grup_event` yang terpisah, jadi menyimpannya tidak menyentuh baris event dan tidak memicu
+notifikasi "event berubah" kepada peserta.
+
+Tautannya **tidak** disimpan sebagai kolom di `events` dengan sengaja. Policy "baca event
+disetujui" mengizinkan semua pengguna terdaftar membaca baris event lewat API, jadi kolom di sana
+akan terbaca juga oleh orang yang belum membayar, walaupun tombolnya disembunyikan di tampilan.
+
+Aturan bacanya satu kalimat: hanya pemegang kursi (berstatus terdaftar atau hadir), penyelenggara,
+dan admin. Untuk event berbayar, baris pendaftaran baru terbit setelah pembayaran lunas, jadi
+syarat "sudah bayar" terpenuhi dengan sendirinya. Peserta daftar tunggu tidak termasuk.
+
+Peserta melihatnya di dua tempat: halaman detail event tepat setelah mendaftar, dan di e-tiket
+sebagai rumah permanennya. Keduanya menyediakan tombol buka WhatsApp dan tombol salin tautan.
+
+Dua hal yang di luar jangkauan sistem: tautan undangan bisa diteruskan ke siapa pun begitu satu
+peserta menerimanya, dan peserta yang membatalkan pendaftaran tidak otomatis keluar dari grup.
+Keduanya diselesaikan panitia di WhatsApp, misalnya dengan menyetel ulang tautan undangannya lalu
+memperbaruinya di sini.
 
 ## Halaman Publik
 
