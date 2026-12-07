@@ -16,6 +16,7 @@ import { Modal } from '../components/ui/Modal';
 import { KartuGrupWA } from '../components/KartuGrupWA';
 import { KonfirmasiBatalDaftar } from '../components/KonfirmasiBatalDaftar';
 import { eventBerbayar, formatRupiah, labelMetodeBayar } from '../lib/pembayaran';
+import { formatKodeBayar, labelBatasTunai } from '../lib/bayar-tunai';
 import { formatKodeTiket } from '../lib/ticket-code';
 import { jendelaCheckIn, statusJendelaCheckIn } from '../lib/check-in';
 import { buatGambarTiket } from '../lib/tiket-gambar';
@@ -387,12 +388,22 @@ export function MyRSVPs() {
             >
               <div className="min-w-0">
                 <p className="font-bold text-ink truncate">{p.judulEvent}</p>
-                <p className="text-sm text-ink/70">
-                  {formatRupiah(p.jumlah)} · selesaikan sebelum {format(new Date(p.batasBayar), 'HH.mm')} WIB, setelah itu kursi dilepas
-                </p>
+                {p.caraBayar === 'tunai' ? (
+                  <p className="text-sm text-ink/70">
+                    Bayar tunai {formatRupiah(p.jumlah)} ke panitia
+                    {p.kodeBayar && <> dengan kode <span className="font-mono font-bold text-ink">{formatKodeBayar(p.kodeBayar)}</span></>}{' '}
+                    sebelum {labelBatasTunai(p.batasBayar)} WIB
+                  </p>
+                ) : (
+                  <p className="text-sm text-ink/70">
+                    {formatRupiah(p.jumlah)} · selesaikan sebelum {format(new Date(p.batasBayar), 'HH.mm')} WIB, setelah itu kursi dilepas
+                  </p>
+                )}
               </div>
               <Link to={`/event/${p.eventId}`} className="block">
-                <Button size="sm" className="w-full sm:w-auto" tabIndex={-1}>Lanjutkan Pembayaran</Button>
+                <Button size="sm" className="w-full sm:w-auto" tabIndex={-1}>
+                  {p.caraBayar === 'tunai' ? 'Lihat Kode Bayar' : 'Lanjutkan Pembayaran'}
+                </Button>
               </Link>
             </div>
           ))}

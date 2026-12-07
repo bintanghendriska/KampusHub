@@ -31,6 +31,7 @@ describe('labelMetodeBayar', () => {
   it('memakai nama yang dikenal peserta untuk metode umum', () => {
     expect(labelMetodeBayar('qris')).toBe('QRIS');
     expect(labelMetodeBayar('gopay')).toBe('GoPay');
+    expect(labelMetodeBayar('tunai')).toBe('Tunai ke panitia');
     expect(labelMetodeBayar('bank_transfer')).toBe('Transfer bank');
     expect(labelMetodeBayar('echannel')).toBe('Mandiri Bill');
   });

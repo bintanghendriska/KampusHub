@@ -30,7 +30,59 @@ export interface Pembayaran {
   /** Kode voucher yang dipakai, atau kosong kalau membayar harga penuh. */
   kodeVoucher?: string;
   potongan: number;
+  /** online = QRIS atau GoPay lewat Midtrans; tunai = uang diserahkan ke panitia. */
+  caraBayar: CaraBayar;
+  /** Kode yang dibawa peserta ke panitia (bayar tunai lewat kode), tanpa awalan TN. */
+  kodeBayar?: string;
+  /** Panitia atau admin yang menerima uang tunainya. */
+  diterimaOleh?: string;
   createdAt: string;
+}
+
+export type CaraBayar = 'online' | 'tunai';
+
+/** Data peserta yang ditampilkan ke panitia sebelum menerima uang tunai. */
+export interface PesertaTunai {
+  nama: string;
+  jenisPeserta?: JenisPeserta;
+  fakultas?: string;
+  jurusan?: string;
+  angkatan?: string;
+  asalInstansi?: string;
+}
+
+/** Hasil memeriksa kode bayar tunai di halaman kasir. */
+export interface PratinjauKodeBayar extends PesertaTunai {
+  kodeBayar: string;
+  status: StatusPembayaran;
+  jumlah: number;
+  batasBayar: string;
+  dibayarPada?: string;
+}
+
+/** Akun yang ditemukan dari email untuk pendaftaran tunai di tempat. */
+export interface AkunPesertaTunai extends PesertaTunai {
+  userId: string;
+  sudahTerdaftar: boolean;
+}
+
+/** Pembayaran tunai yang baru saja diterima. */
+export interface HasilBayarTunai extends PesertaTunai {
+  orderId: string;
+  jumlah: number;
+  kodeTiket: string;
+}
+
+/** Satu baris rekap setoran kas tunai. */
+export interface BarisRekapTunai {
+  orderId: string;
+  nama: string;
+  jumlah: number;
+  dibayarPada: string;
+  penerimaId?: string;
+  penerima: string;
+  /** kode = peserta membawa kode bayar; langsung = didaftarkan panitia di tempat. */
+  jalur: 'kode' | 'langsung';
 }
 
 /**

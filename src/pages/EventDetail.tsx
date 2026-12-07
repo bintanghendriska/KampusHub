@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Calendar, CalendarPlus, MapPin, Send, MessageSquare, Share2, ShieldCheck, Trash2, Download, Edit, BarChart3, Bookmark, BookmarkCheck, Hourglass, ScanLine, Ticket, Award, Tag } from 'lucide-react';
+import { Calendar, CalendarPlus, MapPin, Send, MessageSquare, Share2, ShieldCheck, Trash2, Download, Edit, BarChart3, Bookmark, BookmarkCheck, Hourglass, ScanLine, Ticket, Award, Tag, Banknote } from 'lucide-react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { useAuth } from '../contexts/AuthContext';
@@ -719,6 +719,14 @@ export function EventDetail() {
                   <Button variant="outline" className="w-full" tabIndex={-1}>
                     <Award size={16} className="mr-2" />
                     Sertifikat Peserta
+                  </Button>
+                </Link>
+              )}
+              {berbayar && event.status === 'approved' && (
+                <Link to={`/event/${event.id}/tunai`} className="block">
+                  <Button variant="outline" className="w-full" tabIndex={-1}>
+                    <Banknote size={16} className="mr-2" />
+                    Kasir Tunai
                   </Button>
                 </Link>
               )}

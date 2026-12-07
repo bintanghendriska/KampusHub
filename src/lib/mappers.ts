@@ -4,6 +4,7 @@
  */
 
 import {
+  CaraBayar,
   Comment,
   DasarSertifikat,
   Event,
@@ -325,6 +326,10 @@ export interface PembayaranRow {
   /* Belum ada sebelum migrasi 19_voucher.sql dijalankan. */
   kode_voucher?: string | null;
   potongan?: number | null;
+  /* Belum ada sebelum migrasi 22_bayar_tunai.sql dijalankan. */
+  cara_bayar?: CaraBayar | null;
+  kode_bayar?: string | null;
+  diterima_oleh?: string | null;
   created_at: string;
 }
 
@@ -340,6 +345,9 @@ export function rowToPembayaran(row: PembayaranRow): Pembayaran {
     metode: opsional(row.metode),
     kodeVoucher: opsional(row.kode_voucher ?? null),
     potongan: row.potongan ?? 0,
+    caraBayar: row.cara_bayar ?? 'online',
+    kodeBayar: opsional(row.kode_bayar ?? null),
+    diterimaOleh: opsional(row.diterima_oleh ?? null),
     createdAt: row.created_at,
   };
 }

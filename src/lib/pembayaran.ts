@@ -38,6 +38,7 @@ export function formatRupiah(jumlah: number): string {
 export function labelMetodeBayar(metode?: string): string {
   switch (metode) {
     case 'qris': return 'QRIS';
+    case 'tunai': return 'Tunai ke panitia';
     case 'gopay': return 'GoPay';
     case 'shopeepay': return 'ShopeePay';
     case 'bank_transfer': return 'Transfer bank';

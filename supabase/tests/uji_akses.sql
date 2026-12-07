@@ -1,12 +1,12 @@
--- Uji hak akses sertifikat, pembatas permintaan, dan check-in.
+-- Uji hak akses sertifikat, pembatas permintaan, check-in, dan bayar tunai.
 --
--- Cara pakai: jalankan SETELAH migrasi 01 sampai 14, di Supabase Dashboard >
+-- Cara pakai: jalankan SETELAH migrasi 01 sampai 22, di Supabase Dashboard >
 -- SQL Editor, sekaligus satu berkas. Semua data uji dibuat di dalam satu
 -- transaksi yang dibatalkan di akhir (rollback), jadi database tidak berubah.
 --
 -- Hasil:
---   * "Success. No rows returned"  -> semua uji lolos.
---   * Galat "GAGAL: ..."           -> uji yang disebut tidak lolos.
+--   * Satu baris "Semua uji lolos"  -> semua uji lolos.
+--   * Galat "GAGAL: ..."            -> uji yang disebut tidak lolos.
 --
 -- Pengguna disimulasikan dengan cara yang sama seperti PostgREST: role
 -- authenticated atau anon plus klaim JWT, sehingga RLS dan hak EXECUTE yang
@@ -621,5 +621,223 @@ select pg_temp.pastikan(
   (select count(*) from public.rsvps
     where event_id = 'e0000000-0000-4000-8000-00000000000d' and status = 'checked-in') = 2,
   'penolakan pembatalan tidak menghapus catatan hadir');
+
+-- ============================================================
+-- 11. Bayar tunai (migrasi 22)
+--
+-- Event G milik panitia A, harga Rp 25.000, kuota 2 kursi. Event H milik
+-- panitia A tanpa batas kuota, untuk uji pembatalan dan kode kedaluwarsa.
+-- ============================================================
+
+insert into public.events (id, title, category, date, end_date, location, status, organizer_id, organizer_name, harga, capacity) values
+  ('e0000000-0000-4000-8000-000000000071', 'Uji Tunai G', 'Seminar', now() + interval '1 day', now() + interval '1 day 2 hours',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', 25000, 2),
+  ('e0000000-0000-4000-8000-000000000072', 'Uji Tunai H', 'Seminar', now() + interval '1 day', now() + interval '1 day 2 hours',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', 10000, null);
+
+select pg_temp.pastikan(
+  public.normalisasi_kode_bayar('tn 7f3k-9q2m') = '7F3K9Q2M'
+    and public.normalisasi_kode_bayar('TN-7F3K-9Q2M') = '7F3K9Q2M'
+    and public.normalisasi_kode_bayar('KH-7F3K-9Q2M') is null,
+  'kode bayar dikenali dengan awalan TN, sedangkan kode tiket KH ditolak');
+
+select pg_temp.masuk_tamu();
+select pg_temp.pastikan_ditolak(
+  $$select public.pesan_bayar_tunai('e0000000-0000-4000-8000-000000000071')$$,
+  'permission denied', 'tamu tidak bisa memesan kode bayar tunai');
+
+-- Jalur A, sisi peserta.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000011');
+select set_config('uji.tunai_g1',
+  public.pesan_bayar_tunai('e0000000-0000-4000-8000-000000000071') ->> 'kodeBayar', true);
+select pg_temp.pastikan(
+  public.pesan_bayar_tunai('e0000000-0000-4000-8000-000000000071') ->> 'kodeBayar' = current_setting('uji.tunai_g1'),
+  'memesan lagi mengembalikan kode yang sama, tidak menahan kursi kedua');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.pembayaran
+    where event_id = 'e0000000-0000-4000-8000-000000000071' and jumlah = 25000 and status = 'menunggu'$$) = 1,
+  'nominal kode bayar diambil dari harga event');
+select pg_temp.pastikan(
+  public.kursi_ditahan('e0000000-0000-4000-8000-000000000071') = 1,
+  'kode bayar tunai menahan satu kursi');
+select pg_temp.pastikan_ditolak(
+  format($$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000071', %L)$$, current_setting('uji.tunai_g1')),
+  'Hanya penyelenggara', 'peserta tidak bisa menerima pembayaran tunainya sendiri');
+select pg_temp.pastikan(
+  pg_temp.berubah($$update public.pembayaran set status = 'lunas' where user_id = auth.uid()$$) = 0,
+  'peserta tidak bisa menandai tagihan tunainya lunas lewat tabel');
+select pg_temp.pastikan_ditolak(
+  $$select public.lunaskan_tunai('x', auth.uid())$$,
+  'permission denied', 'fungsi inti pelunasan tunai tidak bisa dipanggil langsung');
+select pg_temp.pastikan_ditolak(
+  $$select public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000071')$$,
+  'Hanya penyelenggara', 'peserta tidak bisa membaca rekap setoran');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.pembayaran
+    where event_id = 'e0000000-0000-4000-8000-000000000071'$$) = 0,
+  'peserta lain tidak bisa melihat kode bayar orang lain');
+
+-- Pembayaran online ditolak selama kode tunai masih berlaku.
+select pg_temp.keluar();
+select pg_temp.pastikan_ditolak(
+  $$select public.siapkan_pembayaran('e0000000-0000-4000-8000-000000000071',
+      'c0000000-0000-4000-8000-000000000011', 'KH-UJI-TUNAI')$$,
+  'sudah memilih bayar tunai', 'tagihan QRIS tidak dibuat selama kode tunai masih berlaku');
+
+-- Panitia lain.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000002');
+select pg_temp.pastikan_ditolak(
+  format($$select public.cek_kode_bayar('e0000000-0000-4000-8000-000000000071', %L)$$, current_setting('uji.tunai_g1')),
+  'Hanya penyelenggara', 'panitia lain tidak bisa memeriksa kode bayar event G');
+select pg_temp.pastikan_ditolak(
+  format($$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000071', %L)$$, current_setting('uji.tunai_g1')),
+  'Hanya penyelenggara', 'panitia lain tidak bisa menerima kode bayar event G');
+
+-- Jalur A, sisi panitia A.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan(
+  public.cek_kode_bayar('e0000000-0000-4000-8000-000000000071', current_setting('uji.tunai_g1')) ->> 'nama' = 'Uji Peserta Satu',
+  'panitia melihat nama pemilik kode sebelum menerima uang');
+select pg_temp.pastikan_ditolak(
+  format($$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000072', %L)$$, current_setting('uji.tunai_g1')),
+  'untuk event lain', 'kode bayar event G ditolak di event H');
+select pg_temp.pastikan_ditolak(
+  $$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000071', 'KH-7F3K-9Q2M')$$,
+  'tidak dikenali', 'kode tiket tidak bisa dipakai sebagai kode bayar');
+
+do $$
+declare
+  v jsonb;
+  k text := current_setting('uji.tunai_g1');
+begin
+  v := public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000071',
+         lower('tn ' || left(k, 4) || '-' || right(k, 4)));
+  perform pg_temp.pastikan(v ->> 'nama' = 'Uji Peserta Satu', 'kode bayar yang diketik huruf kecil diterima');
+  perform pg_temp.pastikan((v ->> 'jumlah')::int = 25000, 'nominal yang diterima sama dengan harga event');
+  perform pg_temp.pastikan(v ->> 'kodeTiket' ~ '^[2-9A-HJKMNP-Z]{8}$', 'tiket langsung terbit setelah uang diterima');
+end $$;
+
+select pg_temp.pastikan_ditolak(
+  format($$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000071', %L)$$, current_setting('uji.tunai_g1')),
+  'sudah dibayar', 'kode yang sudah dibayar tidak bisa diterima dua kali');
+
+-- Jalur B: peserta 2 datang langsung tanpa kode.
+select pg_temp.pastikan_ditolak(
+  $$select public.cari_peserta_tunai('e0000000-0000-4000-8000-000000000071', 'tidak-ada@contoh.invalid')$$,
+  'Belum ada akun', 'email yang belum punya akun dijelaskan ke panitia');
+select pg_temp.pastikan(
+  public.cari_peserta_tunai('e0000000-0000-4000-8000-000000000071', '  UJI-PESERTA-2@contoh.invalid ') ->> 'nama' = 'Uji Peserta Dua',
+  'akun dicari dari email tanpa peduli huruf besar dan spasi');
+select pg_temp.pastikan(
+  public.daftarkan_bayar_tunai('e0000000-0000-4000-8000-000000000071', 'c0000000-0000-4000-8000-000000000012') ->> 'nama' = 'Uji Peserta Dua',
+  'panitia bisa mendaftarkan peserta yang membayar tunai di tempat');
+select pg_temp.pastikan_ditolak(
+  $$select public.daftarkan_bayar_tunai('e0000000-0000-4000-8000-000000000071', 'c0000000-0000-4000-8000-000000000012')$$,
+  'sudah terdaftar', 'peserta yang sudah terdaftar tidak bisa didaftarkan lagi');
+select pg_temp.pastikan_ditolak(
+  $$select public.daftarkan_bayar_tunai('e0000000-0000-4000-8000-000000000071', 'c0000000-0000-4000-8000-000000000013')$$,
+  'Kuota event ini sudah habis', 'kuota tetap dijaga untuk penjualan di tempat');
+
+do $$
+declare
+  v jsonb := public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000071');
+begin
+  perform pg_temp.pastikan(jsonb_array_length(v) = 2, 'rekap setoran memuat dua pembayaran tunai');
+  perform pg_temp.pastikan(
+    (select sum((x ->> 'jumlah')::int) from jsonb_array_elements(v) x) = 50000,
+    'total setoran sama dengan dua kali harga tiket');
+  perform pg_temp.pastikan(
+    (select bool_and(x ->> 'penerima' = 'Uji Panitia A') from jsonb_array_elements(v) x),
+    'setiap pembayaran tunai mencatat nama penerima uangnya');
+  perform pg_temp.pastikan(
+    (select count(distinct x ->> 'jalur') from jsonb_array_elements(v) x) = 2,
+    'rekap membedakan pembayaran lewat kode dan daftar langsung');
+end $$;
+
+-- Peserta yang sudah lunas tidak bisa membatalkan sendiri.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000011');
+select pg_temp.pastikan_ditolak(
+  $$select public.cancel_rsvp('e0000000-0000-4000-8000-000000000071')$$,
+  'sudah lunas', 'pendaftaran hasil bayar tunai tidak bisa dibatalkan peserta');
+
+-- Event H: kuota habis tidak berlaku, jadi tersisa pembatalan dan kedaluwarsa.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000013');
+select set_config('uji.tunai_h3',
+  public.pesan_bayar_tunai('e0000000-0000-4000-8000-000000000072') ->> 'kodeBayar', true);
+select public.batalkan_bayar_tunai('e0000000-0000-4000-8000-000000000072');
+select pg_temp.pastikan(
+  public.kursi_ditahan('e0000000-0000-4000-8000-000000000072') = 0,
+  'membatalkan kode bayar melepas kursinya');
+select set_config('uji.tunai_h3b',
+  public.pesan_bayar_tunai('e0000000-0000-4000-8000-000000000072') ->> 'kodeBayar', true);
+select pg_temp.pastikan(
+  current_setting('uji.tunai_h3b') <> current_setting('uji.tunai_h3'),
+  'setelah dibatalkan, peserta mendapat kode baru');
+
+select pg_temp.keluar();
+update public.pembayaran set batas_bayar = now() - interval '1 minute'
+ where kode_bayar = current_setting('uji.tunai_h3b');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan_ditolak(
+  format($$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000072', %L)$$, current_setting('uji.tunai_h3')),
+  'dibatalkan atau kedaluwarsa', 'kode yang sudah dibatalkan tidak bisa diterima');
+select pg_temp.pastikan_ditolak(
+  format($$select public.terima_bayar_tunai('e0000000-0000-4000-8000-000000000072', %L)$$, current_setting('uji.tunai_h3b')),
+  'dibatalkan atau kedaluwarsa', 'kode yang sudah lewat batas waktunya tidak bisa diterima');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000099');
+select pg_temp.pastikan(
+  public.daftarkan_bayar_tunai('e0000000-0000-4000-8000-000000000072', 'c0000000-0000-4000-8000-000000000013') ->> 'nama' = 'Uji Peserta Tiga',
+  'admin bisa menerima pembayaran tunai di event mana pun, dan kode yang kedaluwarsa tidak menghalangi');
+
+select pg_temp.keluar();
+select pg_temp.pastikan(
+  (select count(*) from public.pembayaran
+    where event_id = 'e0000000-0000-4000-8000-000000000072' and status = 'lunas'
+      and diterima_oleh = 'c0000000-0000-4000-8000-000000000099') = 1,
+  'penerima uang di event H tercatat atas nama admin');
+
+-- Membatalkan penerimaan yang keliru.
+select set_config('uji.order_g2', (select order_id from public.pembayaran
+  where event_id = 'e0000000-0000-4000-8000-000000000071'
+    and user_id = 'c0000000-0000-4000-8000-000000000012' and status = 'lunas'), true);
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan_ditolak(
+  format($$select public.batalkan_terima_tunai(%L, 'Uang belum diserahkan peserta')$$, current_setting('uji.order_g2')),
+  'Hanya admin', 'panitia tidak bisa membatalkan uang yang sudah ia terima');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000099');
+select pg_temp.pastikan_ditolak(
+  format($$select public.batalkan_terima_tunai(%L, 'salah')$$, current_setting('uji.order_g2')),
+  'minimal 10 karakter', 'pembatalan wajib disertai alasan');
+select public.batalkan_terima_tunai(current_setting('uji.order_g2'), 'Uang belum diserahkan peserta');
+select pg_temp.pastikan_ditolak(
+  format($$select public.batalkan_terima_tunai(%L, 'Uang belum diserahkan peserta')$$, current_setting('uji.order_g2')),
+  'belum lunas atau sudah dibatalkan', 'pembayaran yang sama tidak bisa dibatalkan dua kali');
+
+select pg_temp.keluar();
+select pg_temp.pastikan(
+  (select status = 'gagal' and alasan_batal is not null
+          and dibatalkan_oleh = 'c0000000-0000-4000-8000-000000000099'
+     from public.pembayaran where order_id = current_setting('uji.order_g2')),
+  'pembayaran yang dibatalkan tetap tercatat beserta alasan dan pembatalnya');
+select pg_temp.pastikan(
+  not exists (select 1 from public.rsvps
+    where event_id = 'e0000000-0000-4000-8000-000000000071' and user_id = 'c0000000-0000-4000-8000-000000000012'),
+  'tiket peserta dicabut setelah pembayarannya dibatalkan');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan(
+  jsonb_array_length(public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000071')) = 1,
+  'pembayaran yang dibatalkan tidak dihitung di rekap setoran');
+select pg_temp.keluar();
+
+-- SQL Editor menampilkan hasil perintah terakhir. Baris ini hanya tercapai
+-- kalau tidak ada satu pun uji di atas yang gagal.
+select 'Semua uji lolos' as hasil;
 
 rollback;

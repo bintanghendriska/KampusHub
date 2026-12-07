@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { CreditCard } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Banknote, CreditCard } from 'lucide-react';
 import { Button } from './ui/Button';
 import { KonfirmasiBayar } from './KonfirmasiBayar';
+import { KartuKodeBayar, KonfirmasiTunai } from './BayarTunai';
 import { Event, Pembayaran, UserProfile } from '../types';
 import {
   formatRupiah,
@@ -16,6 +17,7 @@ import {
 } from '../lib/pembayaran';
 import { bayarDenganSnap, midtransSiap } from '../lib/midtrans';
 import { pembayaranService } from '../services/pembayaranService';
+import { bayarTunaiService } from '../services/bayarTunaiService';
 
 function jam(iso: string): string {
   return new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -58,9 +60,13 @@ export function PanelBayar({
   const [pembayaran, setPembayaran] = useState<Pembayaran | null>(null);
   const [memproses, setMemproses] = useState(false);
   const [pesan, setPesan] = useState('');
+  const [konfirmasiTunai, setKonfirmasiTunai] = useState(false);
+  const kartuTunaiRef = useRef<HTMLDivElement>(null);
 
   const muatPembayaran = useCallback(async () => {
-    setPembayaran(await pembayaranService.milikSaya(event.id, userId));
+    const terbaru = await pembayaranService.milikSaya(event.id, userId);
+    setPembayaran(terbaru);
+    return terbaru;
   }, [event.id, userId]);
 
   useEffect(() => {
@@ -77,6 +83,63 @@ export function PanelBayar({
     const jamDetik = window.setInterval(() => setSekarang(Date.now()), 1000);
     return () => window.clearInterval(jamDetik);
   }, [adaTagihan]);
+
+  const tunaiAktif =
+    pembayaran !== null && pembayaran.caraBayar === 'tunai' && pembayaranMasihBerlaku(pembayaran, sekarang);
+
+  // Selama peserta memegang kode bayar, status diperiksa tiap 10 detik. Begitu
+  // panitia menerima uangnya, tiket langsung tampil tanpa perlu memuat ulang.
+  // Lewat ref, supaya pemeriksaan tidak dimulai ulang setiap kali halaman
+  // event memberi fungsi onLunas yang baru.
+  const onLunasRef = useRef(onLunas);
+  useEffect(() => {
+    onLunasRef.current = onLunas;
+  });
+  useEffect(() => {
+    if (!tunaiAktif) return;
+    const periksaTunai = window.setInterval(async () => {
+      const terbaru = await muatPembayaran();
+      if (terbaru?.status === 'lunas') await onLunasRef.current();
+    }, 10_000);
+    return () => window.clearInterval(periksaTunai);
+  }, [tunaiAktif, muatPembayaran]);
+
+  // Bar Daftar di ponsel membuka ringkasan pesanan. Kalau peserta sudah
+  // memegang kode bayar, yang ditunjukkan adalah kode itu.
+  useEffect(() => {
+    if (!tunaiAktif || !konfirmasiTerbuka) return;
+    onKonfirmasiTerbuka(false);
+    kartuTunaiRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [tunaiAktif, konfirmasiTerbuka, onKonfirmasiTerbuka]);
+
+  const pesanTunai = async () => {
+    setMemproses(true);
+    setPesan('');
+    try {
+      await bayarTunaiService.pesan(event.id);
+      await muatPembayaran();
+      setKonfirmasiTunai(false);
+    } catch (err) {
+      setPesan(err instanceof Error ? err.message : 'Gagal membuat kode bayar. Coba lagi.');
+    } finally {
+      setMemproses(false);
+    }
+  };
+
+  const batalkanTunai = async () => {
+    setMemproses(true);
+    setPesan('');
+    try {
+      await bayarTunaiService.batalkan(event.id);
+    } catch (err) {
+      setPesan(err instanceof Error ? err.message : 'Gagal membatalkan kode bayar. Coba lagi.');
+    } finally {
+      // Dimuat ulang juga saat gagal: kodenya mungkin baru saja dibayar.
+      const terbaru = await muatPembayaran();
+      if (terbaru?.status === 'lunas') await onLunas();
+      setMemproses(false);
+    }
+  };
 
   // Apa pun cara jendela Midtrans ditutup, status sebenarnya ditanyakan ke
   // server. Hasil dari jendela itu hanya petunjuk, bukan bukti lunas.
@@ -156,12 +219,27 @@ export function PanelBayar({
     );
   }
 
+  if (tunaiAktif && pembayaran) {
+    return (
+      <div ref={kartuTunaiRef} className="space-y-3">
+        <KartuKodeBayar
+          pembayaran={pembayaran}
+          memproses={memproses}
+          onBatalkan={batalkanTunai}
+        />
+        {pesan && <p className="mading-alert text-sm" role="alert">{pesan}</p>}
+      </div>
+    );
+  }
+
   const menunggu = pembayaran !== null && pembayaranMasihBerlaku(pembayaran, sekarang);
   // Transaksi terakhir belum dibayar tetapi batasnya sudah lewat: kursinya sudah dilepas.
   const waktuHabis = adaTagihan && !menunggu;
   const habis = !menunggu && kuotaBerbayarHabis(event);
   const harga = formatRupiah(event.harga ?? 0);
-  const bolehDaftar = event.status === 'approved' && !ditutup && !terhalang && !habis && midtransSiap;
+  // Bayar tunai tidak lewat Midtrans, jadi tetap bisa walaupun kunci Midtrans belum diisi.
+  const bolehTunai = event.status === 'approved' && !ditutup && !terhalang && !habis;
+  const bolehDaftar = bolehTunai && midtransSiap;
 
   const bukaKonfirmasi = () => {
     setPesan('');
@@ -187,7 +265,9 @@ export function PanelBayar({
 
       {waktuHabis && (
         <p className="mading-alert text-sm" role="status">
-          Waktu pembayaran habis dan kursi sudah dilepas. Tekan Daftar untuk mencoba lagi.
+          {pembayaran?.caraBayar === 'tunai'
+            ? 'Kode bayar tunai Anda sudah kedaluwarsa dan kursinya dilepas. Silakan daftar lagi.'
+            : 'Waktu pembayaran habis dan kursi sudah dilepas. Tekan Daftar untuk mencoba lagi.'}
         </p>
       )}
 
@@ -235,11 +315,42 @@ export function PanelBayar({
         </p>
       )}
 
-      {!midtransSiap && (
-        <p className="mading-alert text-sm">Pembayaran belum aktif: VITE_MIDTRANS_CLIENT_KEY belum diisi.</p>
+      {/* Tagihan QRIS yang masih berjalan harus selesai atau kedaluwarsa dulu, supaya tidak terbayar dua kali. */}
+      {!menunggu && bolehTunai && (
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            setPesan('');
+            setKonfirmasiTunai(true);
+          }}
+          disabled={memproses}
+        >
+          <Banknote size={18} className="mr-2" />
+          Bayar Tunai ke Panitia
+        </Button>
       )}
 
-      {pesan && !konfirmasiTerbuka && <p className="mading-alert text-sm" role="alert">{pesan}</p>}
+      {!midtransSiap && (
+        <p className="mading-alert text-sm">
+          Pembayaran QRIS belum aktif: VITE_MIDTRANS_CLIENT_KEY belum diisi. Bayar tunai ke panitia tetap bisa.
+        </p>
+      )}
+
+      {pesan && !konfirmasiTerbuka && !konfirmasiTunai && <p className="mading-alert text-sm" role="alert">{pesan}</p>}
+
+      {konfirmasiTunai && bolehTunai && (
+        <KonfirmasiTunai
+          event={event}
+          memproses={memproses}
+          pesan={pesan}
+          onBatal={() => {
+            setKonfirmasiTunai(false);
+            setPesan('');
+          }}
+          onLanjut={pesanTunai}
+        />
+      )}
 
       {konfirmasiTerbuka && bolehDaftar && (
         <KonfirmasiBayar

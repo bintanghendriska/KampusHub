@@ -324,6 +324,28 @@ describe('harga dan pembayaran', () => {
     });
     expect(bayar).toMatchObject({ orderId: 'KH-1', jumlah: 25000, status: 'lunas', metode: 'qris' });
     expect(bayar.dibayarPada).toBe('2026-09-20T10:10:00+00:00');
+    // Sebelum migrasi 22 kolomnya belum ada: dianggap pembayaran online.
+    expect(bayar.caraBayar).toBe('online');
+    expect(bayar.kodeBayar).toBeUndefined();
+  });
+
+  it('memetakan pembayaran tunai beserta kode dan penerimanya', () => {
+    const bayar = rowToPembayaran({
+      order_id: 'TN-1',
+      event_id: 'e1',
+      user_id: 'u1',
+      jumlah: 25000,
+      status: 'lunas',
+      snap_token: null,
+      metode: 'tunai',
+      batas_bayar: '2026-09-21T10:00:00+00:00',
+      dibayar_pada: '2026-09-20T12:00:00+00:00',
+      cara_bayar: 'tunai',
+      kode_bayar: '7F3K9Q2M',
+      diterima_oleh: 'p1',
+      created_at: '2026-09-20T10:00:00+00:00',
+    });
+    expect(bayar).toMatchObject({ caraBayar: 'tunai', kodeBayar: '7F3K9Q2M', diterimaOleh: 'p1' });
   });
 });
 
