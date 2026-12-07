@@ -9,7 +9,7 @@
  * memeriksa halaman-halaman ini saat meninjau situs, jadi ubah di sini saja
  * supaya semuanya tetap seragam.
  */
-export const PENGELOLA = 'Bintang Hendriska';
+export const PENGELOLA = 'Bintang Hendriska dan Rifqi Permana Putra';
 export const KOTA_PENGELOLA = 'Pekanbaru, Riau';
 export const EMAIL_KONTAK = 'bintanghendriska39@gmail.com';
 export const KAMPUS = 'Universitas Islam Riau';
