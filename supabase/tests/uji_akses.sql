@@ -1,6 +1,6 @@
--- Uji hak akses sertifikat, pembatas permintaan, check-in, dan bayar tunai.
+-- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, dan petugas event.
 --
--- Cara pakai: jalankan SETELAH migrasi 01 sampai 22, di Supabase Dashboard >
+-- Cara pakai: jalankan SETELAH migrasi 01 sampai 23, di Supabase Dashboard >
 -- SQL Editor, sekaligus satu berkas. Semua data uji dibuat di dalam satu
 -- transaksi yang dibatalkan di akhir (rollback), jadi database tidak berubah.
 --
@@ -834,6 +834,171 @@ select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
 select pg_temp.pastikan(
   jsonb_array_length(public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000071')) = 1,
   'pembayaran yang dibatalkan tidak dihitung di rekap setoran');
+select pg_temp.keluar();
+
+-- ============================================================
+-- 12. Petugas event (migrasi 23)
+--
+-- Event P sedang berlangsung, berbayar Rp 15.000, milik panitia A. Event Q
+-- milik panitia A dan sudah selesai 3 jam lalu. Event R milik panitia B dan
+-- sedang berlangsung. Peserta 2 dijadikan petugas di P oleh panitia A, dan
+-- (lewat data uji) pernah menjadi petugas di Q.
+-- ============================================================
+
+insert into public.events (id, title, category, date, end_date, location, status, organizer_id, organizer_name, harga) values
+  ('e0000000-0000-4000-8000-000000000081', 'Uji Petugas P', 'Seminar', now() - interval '30 minutes', now() + interval '1 hour',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', 15000),
+  ('e0000000-0000-4000-8000-000000000082', 'Uji Petugas Q', 'Seminar', now() - interval '6 hours', now() - interval '3 hours',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', 0),
+  ('e0000000-0000-4000-8000-000000000083', 'Uji Petugas R', 'Seminar', now() - interval '30 minutes', now() + interval '1 hour',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000002', 'Uji Panitia B', 0);
+
+insert into public.rsvps (event_id, user_id, user_name, status) values
+  ('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'registered'),
+  ('e0000000-0000-4000-8000-000000000082', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'registered'),
+  ('e0000000-0000-4000-8000-000000000083', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'registered');
+
+insert into public.petugas_event (event_id, user_id, tugas_check_in, tugas_kasir) values
+  ('e0000000-0000-4000-8000-000000000082', 'c0000000-0000-4000-8000-000000000012', true, false);
+
+select set_config('uji.kode_p1', (select kode_tiket from public.rsvps
+  where event_id = 'e0000000-0000-4000-8000-000000000081' and user_id = 'c0000000-0000-4000-8000-000000000011'), true);
+select set_config('uji.kode_r1', (select kode_tiket from public.rsvps
+  where event_id = 'e0000000-0000-4000-8000-000000000083' and user_id = 'c0000000-0000-4000-8000-000000000011'), true);
+
+-- Yang tidak berhak mengatur petugas.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000002');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'uji-peserta-2@contoh.invalid', true, false)$$,
+  'mengatur petugas', 'panitia lain tidak bisa menambah petugas di event P');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'uji-peserta-2@contoh.invalid', true, true)$$,
+  'mengatur petugas', 'peserta tidak bisa menjadikan dirinya petugas');
+select pg_temp.pastikan_ditolak(
+  $$insert into public.petugas_event (event_id, user_id) values
+      ('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000012')$$,
+  'permission denied', 'tabel petugas tidak bisa ditulis langsung');
+
+select pg_temp.masuk_tamu();
+select pg_temp.pastikan_ditolak(
+  $$select public.tugas_petugas_saya()$$,
+  'permission denied', 'tamu tidak bisa membaca daftar tugas');
+
+-- Panitia A menambahkan petugas.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'uji-panitia-a@contoh.invalid', true, false)$$,
+  'tanpa menjadi petugas', 'penyelenggara tidak perlu menjadi petugas di event-nya sendiri');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'tidak-ada@contoh.invalid', true, false)$$,
+  'Belum ada akun', 'email yang belum punya akun ditolak');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'uji-peserta-2@contoh.invalid', false, false)$$,
+  'minimal satu tugas', 'petugas harus punya minimal satu tugas');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_petugas('e0000000-0000-4000-8000-000000000082', 'uji-peserta-2@contoh.invalid', true, false)$$,
+  'sudah selesai', 'petugas tidak bisa ditambahkan ke event yang sudah selesai');
+select pg_temp.pastikan(
+  (public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'UJI-Peserta-2@contoh.invalid', true, false) ->> 'baru')::boolean,
+  'penyelenggara menambah petugas check-in lewat email, tanpa peduli huruf besar');
+select pg_temp.pastikan(
+  jsonb_array_length(public.daftar_petugas('e0000000-0000-4000-8000-000000000081')) = 1,
+  'penyelenggara melihat daftar petugas event-nya');
+
+select pg_temp.keluar();
+select pg_temp.pastikan(
+  exists (select 1 from public.notifications
+    where user_id = 'c0000000-0000-4000-8000-000000000012'
+      and event_id = 'e0000000-0000-4000-8000-000000000081'
+      and message like '%petugas check-in peserta%'),
+  'petugas mendapat notifikasi saat ditambahkan');
+select pg_temp.pastikan(
+  (select role from public.profiles where id = 'c0000000-0000-4000-8000-000000000012') = 'mahasiswa',
+  'peran petugas di aplikasi tidak berubah');
+
+-- Peserta 2 sebagai petugas check-in di P.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.rsvps where event_id = 'e0000000-0000-4000-8000-000000000081'$$) = 1,
+  'petugas check-in bisa membaca daftar peserta event tugasnya');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.rsvps where event_id = 'e0000000-0000-4000-8000-000000000083'$$) = 0,
+  'petugas tidak bisa membaca daftar peserta event lain');
+select pg_temp.pastikan(
+  public.check_in_rsvp('e0000000-0000-4000-8000-000000000081', current_setting('uji.kode_p1')) ->> 'hasil' = 'baru',
+  'petugas check-in bisa memindai tiket di event tugasnya');
+select pg_temp.pastikan_ditolak(
+  format($$select public.check_in_rsvp('e0000000-0000-4000-8000-000000000083', %L)$$, current_setting('uji.kode_r1')),
+  'Hanya penyelenggara, petugas', 'petugas tidak bisa memindai tiket event lain');
+select pg_temp.pastikan_ditolak(
+  $$select public.cari_peserta_tunai('e0000000-0000-4000-8000-000000000081', 'uji-peserta-3@contoh.invalid')$$,
+  'petugas kasir', 'petugas check-in tidak bisa menerima uang tunai');
+select pg_temp.pastikan(
+  pg_temp.berubah($$update public.events set title = 'Diubah petugas' where id = 'e0000000-0000-4000-8000-000000000081'$$) = 0,
+  'petugas tidak bisa mengubah event');
+select pg_temp.pastikan_ditolak(
+  $$select public.daftar_petugas('e0000000-0000-4000-8000-000000000081')$$,
+  'mengatur petugas', 'petugas tidak bisa melihat atau mengatur petugas lain');
+select pg_temp.pastikan_ditolak(
+  $$select public.check_in_manual('e0000000-0000-4000-8000-000000000082', 'c0000000-0000-4000-8000-000000000011')$$,
+  'Hanya penyelenggara, petugas', 'tugas petugas berakhir 1 jam setelah acara selesai');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.rsvps where event_id = 'e0000000-0000-4000-8000-000000000082'$$) = 0,
+  'daftar peserta event yang sudah lewat tidak terbaca lagi oleh petugasnya');
+select pg_temp.pastikan(
+  (select jsonb_agg(t ->> 'eventId') from jsonb_array_elements(public.tugas_petugas_saya()) t)
+    = '["e0000000-0000-4000-8000-000000000081"]'::jsonb,
+  'daftar tugas hanya berisi event yang masih berjalan');
+
+select pg_temp.keluar();
+select pg_temp.pastikan(
+  (select check_in_oleh from public.rsvps
+    where event_id = 'e0000000-0000-4000-8000-000000000081'
+      and user_id = 'c0000000-0000-4000-8000-000000000011') = 'c0000000-0000-4000-8000-000000000012',
+  'check-in tercatat atas nama petugas yang memindai');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000013');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.petugas_event where event_id = 'e0000000-0000-4000-8000-000000000081'$$) = 0,
+  'peserta lain tidak bisa melihat siapa petugas event');
+
+-- Peserta 2 diberi tugas kasir juga.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan(
+  not (public.simpan_petugas('e0000000-0000-4000-8000-000000000081', 'uji-peserta-2@contoh.invalid', true, true) ->> 'baru')::boolean,
+  'menyimpan petugas yang sudah ada mengubah tugasnya, bukan menambah baris');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select public.daftarkan_bayar_tunai('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000013');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select public.daftarkan_bayar_tunai('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000002');
+select pg_temp.pastikan(
+  jsonb_array_length(public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000081')) = 2,
+  'penyelenggara melihat semua uang tunai di event-nya');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan(
+  (select jsonb_agg(b ->> 'penerimaId') from jsonb_array_elements(public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000081')) b)
+    = '["c0000000-0000-4000-8000-000000000012"]'::jsonb,
+  'petugas kasir hanya melihat uang yang ia terima sendiri');
+
+-- Pencabutan.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select public.cabut_petugas('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan_ditolak(
+  $$select public.cabut_petugas('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000012')$$,
+  'bukan petugas', 'petugas yang sudah dicabut tidak bisa dicabut lagi');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan_ditolak(
+  $$select public.check_in_manual('e0000000-0000-4000-8000-000000000081', 'c0000000-0000-4000-8000-000000000011')$$,
+  'Hanya penyelenggara, petugas', 'petugas yang dicabut tidak bisa check-in lagi');
+select pg_temp.pastikan_ditolak(
+  $$select public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000081')$$,
+  'petugas kasir', 'petugas yang dicabut tidak bisa membuka kasir lagi');
 select pg_temp.keluar();
 
 -- SQL Editor menampilkan hasil perintah terakhir. Baris ini hanya tercapai

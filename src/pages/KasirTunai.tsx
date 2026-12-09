@@ -10,6 +10,8 @@ import { AlertCircle, AlertTriangle, Banknote, Camera, CameraOff, CheckCircle, M
 import { useAuth } from '../contexts/AuthContext';
 import { eventService } from '../services/eventService';
 import { bayarTunaiService } from '../services/bayarTunaiService';
+import { petugasService } from '../services/petugasService';
+import { aksesEvent } from '../lib/petugas';
 import { AkunPesertaTunai, BarisRekapTunai, Event, HasilBayarTunai, PratinjauKodeBayar } from '../types';
 import { Button } from '../components/ui/Button';
 import { BackButton } from '../components/ui/BackButton';
@@ -55,6 +57,7 @@ export function KasirTunai() {
   const [loading, setLoading] = useState(true);
   const [rekap, setRekap] = useState<BarisRekapTunai[]>([]);
   const [hasil, setHasil] = useState<HasilBayarTunai | null>(null);
+  const [sebagaiPetugas, setSebagaiPetugas] = useState(false);
 
   // Jalur A
   const [kodeKetik, setKodeKetik] = useState('');
@@ -87,10 +90,15 @@ export function KasirTunai() {
       setEvent(e);
       if (e) {
         // Tampilan saja: yang benar-benar menolak adalah fungsi database.
-        if (profile.role !== 'admin' && profile.uid !== e.organizerId) {
-          navigate('/');
+        const tugas = profile.role === 'admin' || profile.uid === e.organizerId
+          ? []
+          : await petugasService.tugasSaya().catch(() => []);
+        const akses = aksesEvent(profile, e, tugas);
+        if (!akses.kasir) {
+          navigate(`/event/${e.id}`);
           return;
         }
+        setSebagaiPetugas(akses.sebagaiPetugas);
         await muatRekap(e.id);
       }
       setLoading(false);
@@ -401,7 +409,9 @@ export function KasirTunai() {
           {/* Rekap setoran */}
           <section className="mading-card space-y-4 p-4 sm:p-6" aria-labelledby="judul-rekap-tunai">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 id="judul-rekap-tunai" className="font-editorial text-xl font-extrabold text-ink">Rekap Setoran Tunai</h3>
+              <h3 id="judul-rekap-tunai" className="font-editorial text-xl font-extrabold text-ink">
+                {sebagaiPetugas ? 'Uang yang Anda Terima' : 'Rekap Setoran Tunai'}
+              </h3>
               <span className="stamp tabular-nums text-ink">
                 {rekap.length} transaksi · {formatRupiah(totalTunai)}
               </span>
@@ -423,7 +433,9 @@ export function KasirTunai() {
                   ))}
                 </ul>
                 <p className="text-xs text-ink/60">
-                  Total per penerima di atas harus sama dengan uang yang disetor tiap panitia ke bendahara.
+                  {sebagaiPetugas
+                    ? 'Sebagai petugas, Anda hanya melihat uang yang Anda terima sendiri. Setorkan jumlah ini ke penyelenggara.'
+                    : 'Total per penerima di atas harus sama dengan uang yang disetor tiap panitia dan petugas ke bendahara.'}
                 </p>
 
                 <ul className="divide-y-2 divide-ink/10">

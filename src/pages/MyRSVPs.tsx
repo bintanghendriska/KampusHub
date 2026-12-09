@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown, CheckCircle2, ScanLine, Banknote, BadgeCheck } from 'lucide-react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
@@ -8,7 +8,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { rsvpService } from '../services/rsvpService';
 import { eventService } from '../services/eventService';
 import { PembayaranMenunggu, pembayaranService } from '../services/pembayaranService';
-import { Event, Pembayaran, RSVP, RSVPStatus } from '../types';
+import { petugasService } from '../services/petugasService';
+import { labelTugas } from '../lib/petugas';
+import { Event, Pembayaran, RSVP, RSVPStatus, TugasPetugas } from '../types';
 import { Button } from '../components/ui/Button';
 import { StatusPill } from '../components/ui/StatusPill';
 import { isEligibleForCertificate } from '../lib/certificate';
@@ -303,6 +305,7 @@ export function MyRSVPs() {
   const [ticketModalRsvp, setTicketModalRsvp] = useState<RsvpWithEvent | null>(null);
   const [konfirmasiBatal, setKonfirmasiBatal] = useState<RsvpWithEvent | null>(null);
   const [menunggu, setMenunggu] = useState<PembayaranMenunggu[]>([]);
+  const [tugas, setTugas] = useState<TugasPetugas[]>([]);
   const [error, setError] = useState('');
 
   const handleCancelRSVP = async (eventId: string) => {
@@ -326,11 +329,14 @@ export function MyRSVPs() {
       if (!profile) return;
       try {
         // Pembayaran yang belum selesai belum menjadi pendaftaran, jadi diambil terpisah.
-        const [userRsvps, tertunda] = await Promise.all([
+        const [userRsvps, tertunda, tugasSaya] = await Promise.all([
           rsvpService.getRSVPsForUser(profile.uid),
           pembayaranService.menungguSaya(profile.uid),
+          // Daftar tugas hanya pelengkap; galatnya tidak boleh menyembunyikan tiket.
+          petugasService.tugasSaya().catch(() => [] as TugasPetugas[]),
         ]);
         setMenunggu(tertunda);
+        setTugas(tugasSaya);
 
         // Fetch event details for each RSVP
         const rsvpsWithEvents = await Promise.all(
@@ -374,6 +380,47 @@ export function MyRSVPs() {
       <PageHeading />
 
       {error && <div className="mading-alert">{error}</div>}
+
+      {tugas.length > 0 && (
+        <section className="space-y-3" aria-labelledby="judul-tugas-petugas">
+          <h3 id="judul-tugas-petugas" className="eyebrow flex items-center gap-1.5">
+            <BadgeCheck size={14} aria-hidden="true" />
+            Tugas petugas
+          </h3>
+          {tugas.map(t => (
+            <div
+              key={t.eventId}
+              className="mading-card p-4 flex flex-col gap-3 bg-pulpen/10 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="font-bold text-ink truncate">{t.judul}</p>
+                <p className="text-sm text-ink/70">
+                  {labelTugas(t.tugasCheckIn, t.tugasKasir)} · {format(new Date(t.mulai), 'EEEE, d MMM yyyy · HH.mm', { locale: localeId })} WIB
+                </p>
+                <p className="text-xs text-ink/60 truncate">{t.lokasi} · dari {t.penyelenggara}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {t.tugasCheckIn && (
+                  <Link to={`/event/${t.eventId}/scanner`} className="block flex-1 sm:flex-none">
+                    <Button size="sm" className="w-full" tabIndex={-1}>
+                      <ScanLine size={14} className="mr-1.5" />
+                      Scanner Tiket
+                    </Button>
+                  </Link>
+                )}
+                {t.tugasKasir && (
+                  <Link to={`/event/${t.eventId}/tunai`} className="block flex-1 sm:flex-none">
+                    <Button size="sm" variant="outline" className="w-full" tabIndex={-1}>
+                      <Banknote size={14} className="mr-1.5" />
+                      Kasir Tunai
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {menunggu.length > 0 && (
         <section className="space-y-3" aria-labelledby="judul-menunggu-bayar">

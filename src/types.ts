@@ -85,6 +85,31 @@ export interface BarisRekapTunai {
   jalur: 'kode' | 'langsung';
 }
 
+/** Petugas di satu event, dilihat penyelenggara di halaman Tim Petugas. */
+export interface PetugasEvent {
+  userId: string;
+  nama: string;
+  email: string;
+  jenisPeserta?: JenisPeserta;
+  tugasCheckIn: boolean;
+  tugasKasir: boolean;
+  ditambahkanPada: string;
+  /** Jumlah peserta yang kehadirannya dicatat petugas ini. */
+  jumlahCheckIn: number;
+}
+
+/** Event tempat akun yang masuk sedang bertugas sebagai petugas. */
+export interface TugasPetugas {
+  eventId: string;
+  judul: string;
+  mulai: string;
+  selesai: string;
+  lokasi: string;
+  penyelenggara: string;
+  tugasCheckIn: boolean;
+  tugasKasir: boolean;
+}
+
 /**
  * Voucher potongan harga untuk satu event berbayar. Dibuat penyelenggara
  * event itu atau admin; peserta tidak bisa membaca daftarnya, hanya menguji

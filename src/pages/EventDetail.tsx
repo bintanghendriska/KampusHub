@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Calendar, CalendarPlus, MapPin, Send, MessageSquare, Share2, ShieldCheck, Trash2, Download, Edit, BarChart3, Bookmark, BookmarkCheck, Hourglass, ScanLine, Ticket, Award, Tag, Banknote } from 'lucide-react';
+import { Calendar, CalendarPlus, MapPin, Send, MessageSquare, Share2, ShieldCheck, Trash2, Download, Edit, BarChart3, Bookmark, BookmarkCheck, Hourglass, ScanLine, Ticket, Award, Tag, Banknote, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,7 +13,9 @@ import { eventService } from '../services/eventService';
 import { rsvpService } from '../services/rsvpService';
 import { savedService } from '../services/savedService';
 import { commentService } from '../services/commentService';
-import { Event, RSVP, Comment } from '../types';
+import { petugasService } from '../services/petugasService';
+import { aksesEvent, labelTugas } from '../lib/petugas';
+import { Event, RSVP, Comment, TugasPetugas } from '../types';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
@@ -154,6 +156,8 @@ export function EventDetail() {
   const [tersimpan, setTersimpan] = useState(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
+  // Tugas petugas akun ini, untuk tombol Scanner dan Kasir bagi petugas event.
+  const [tugasPetugas, setTugasPetugas] = useState<TugasPetugas[]>([]);
   // Tombol daftar di kartu pendaftaran sudah tergulir lewat ke atas layar
   // (dipakai bar daftar di ponsel).
   const kartuDaftarRef = useRef<HTMLDivElement>(null);
@@ -199,6 +203,15 @@ export function EventDetail() {
       unsubscribeComments();
     };
   }, [id, profile?.uid]);
+
+  useEffect(() => {
+    if (!profile || !id || profile.role === 'admin') return;
+    let batal = false;
+    petugasService.tugasSaya()
+      .then(hasil => { if (!batal) setTugasPetugas(hasil); })
+      .catch(() => { if (!batal) setTugasPetugas([]); });
+    return () => { batal = true; };
+  }, [profile?.uid, profile?.role, id]);
 
   useEffect(() => {
     if (!profile || !id) return;
@@ -445,6 +458,8 @@ export function EventDetail() {
   const halangan = halanganPendaftaran(event, profile);
   const quotaPercent = event.capacity ? Math.min((jumlahTerdaftar / event.capacity) * 100, 100) : 0;
   const berbayar = eventBerbayar(event);
+  const akses = aksesEvent(profile, event, tugasPetugas);
+  const tugasDiSini = akses.sebagaiPetugas && event.status === 'approved' ? akses : null;
 
   /*
    * Bar daftar di bawah layar ponsel, seperti tombol Beli di situs tiket.
@@ -730,6 +745,14 @@ export function EventDetail() {
                   </Button>
                 </Link>
               )}
+              {event.status === 'approved' && (
+                <Link to={`/event/${event.id}/petugas`} className="block">
+                  <Button variant="outline" className="w-full" tabIndex={-1}>
+                    <Users size={16} className="mr-2" />
+                    Tim Petugas
+                  </Button>
+                </Link>
+              )}
               {berbayar && (
                 <Link to={`/event/${event.id}/voucher`} className="block">
                   <Button variant="outline" className="w-full" tabIndex={-1}>
@@ -751,6 +774,30 @@ export function EventDetail() {
                     Unduh Data Peserta (CSV)
                   </Button>
                 </>
+              )}
+            </div>
+          )}
+
+          {!canManage && tugasDiSini && (
+            <div className="space-y-3 rounded-lg border-2 border-ink bg-stabilo/30 p-3">
+              <p className="text-sm font-bold text-ink">
+                Anda petugas di event ini: {labelTugas(tugasDiSini.checkIn, tugasDiSini.kasir && berbayar).toLowerCase()}.
+              </p>
+              {tugasDiSini.checkIn && (
+                <Link to={`/event/${event.id}/scanner`} className="block">
+                  <Button variant="stabilo" className="w-full" tabIndex={-1}>
+                    <ScanLine size={16} className="mr-2" />
+                    Scanner Tiket & Check-in
+                  </Button>
+                </Link>
+              )}
+              {tugasDiSini.kasir && berbayar && (
+                <Link to={`/event/${event.id}/tunai`} className="block">
+                  <Button variant="outline" className="w-full" tabIndex={-1}>
+                    <Banknote size={16} className="mr-2" />
+                    Kasir Tunai
+                  </Button>
+                </Link>
               )}
             </div>
           )}

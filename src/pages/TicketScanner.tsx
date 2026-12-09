@@ -10,6 +10,8 @@ import { pasangTerjemahanScanner } from '../lib/scanner-i18n';
 import { useAuth } from '../contexts/AuthContext';
 import { eventService } from '../services/eventService';
 import { rsvpService } from '../services/rsvpService';
+import { petugasService } from '../services/petugasService';
+import { aksesEvent } from '../lib/petugas';
 import { Event, RSVP } from '../types';
 import { CheckCircle, AlertCircle, AlertTriangle, ScanLine, Search, Keyboard } from 'lucide-react';
 import { Button } from '../components/ui/Button';
@@ -50,6 +52,7 @@ export function TicketScanner() {
   const [cari, setCari] = useState('');
   const [konfirmasiId, setKonfirmasiId] = useState<string | null>(null);
   const [memprosesId, setMemprosesId] = useState<string | null>(null);
+  const [sebagaiPetugas, setSebagaiPetugas] = useState(false);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const prosesPindaiRef = useRef<(kode: string) => Promise<void>>(async () => {});
   usePageTitle('Scanner Tiket');
@@ -62,10 +65,16 @@ export function TicketScanner() {
       setEvent(e);
       if (e) {
         // Tampilan saja: yang benar-benar menolak adalah fungsi database.
-        if (profile.role !== 'admin' && profile.uid !== e.organizerId) {
-          navigate('/');
+        // Daftar tugas hanya diambil untuk akun yang bukan penyelenggara atau admin.
+        const tugas = profile.role === 'admin' || profile.uid === e.organizerId
+          ? []
+          : await petugasService.tugasSaya().catch(() => []);
+        const akses = aksesEvent(profile, e, tugas);
+        if (!akses.checkIn) {
+          navigate(`/event/${e.id}`);
           return;
         }
+        setSebagaiPetugas(akses.sebagaiPetugas);
         setRsvps(await rsvpService.getRSVPsForEvent(id));
       }
       setLoading(false);
@@ -217,6 +226,13 @@ export function TicketScanner() {
           </div>
         </div>
       </div>
+
+      {sebagaiPetugas && (
+        <p className="mading-note" role="status">
+          Anda bertugas sebagai petugas check-in di event ini. Setiap check-in tercatat atas nama Anda, dan tugas ini
+          berakhir sendiri 1 jam setelah acara selesai.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="mading-card p-4 space-y-5 sm:p-6">

@@ -40,6 +40,7 @@ const VerifyCertificate = lazy(() => import('./pages/VerifyCertificate').then(m 
 const LupaSandi = lazy(() => import('./pages/LupaSandi').then(m => ({ default: m.LupaSandi })));
 const AturSandi = lazy(() => import('./pages/AturSandi').then(m => ({ default: m.AturSandi })));
 const VoucherEvent = lazy(() => import('./pages/VoucherEvent').then(m => ({ default: m.VoucherEvent })));
+const TimPetugas = lazy(() => import('./pages/TimPetugas').then(m => ({ default: m.TimPetugas })));
 const KasirTunai = lazy(() => import('./pages/KasirTunai').then(m => ({ default: m.KasirTunai })));
 const SyaratKetentuan = lazy(() => import('./pages/Informasi').then(m => ({ default: m.SyaratKetentuan })));
 const KebijakanRefund = lazy(() => import('./pages/Informasi').then(m => ({ default: m.KebijakanRefund })));
@@ -86,11 +87,13 @@ export default function App() {
             <Route path="/profile" element={<Guard><Profile /></Guard>} />
             <Route path="/notifications" element={<Guard><Notifications /></Guard>} />
             <Route path="/dashboard" element={<Guard allowedRoles={['admin', 'panitia']}><Dashboard /></Guard>} />
-            <Route path="/event/:id/scanner" element={<Guard allowedRoles={['admin', 'panitia']}><TicketScanner /></Guard>} />
+            {/* Tanpa batas peran: petugas event bisa akun peserta biasa. Halamannya memeriksa tugas, dan database yang menolak. */}
+            <Route path="/event/:id/scanner" element={<Guard><TicketScanner /></Guard>} />
             <Route path="/event/:id/analytics" element={<Guard allowedRoles={['admin', 'panitia']}><EventAnalytics /></Guard>} />
             <Route path="/event/:id/sertifikat" element={<Guard allowedRoles={['admin', 'panitia']}><SertifikatEvent /></Guard>} />
             <Route path="/event/:id/voucher" element={<Guard allowedRoles={['admin', 'panitia']}><VoucherEvent /></Guard>} />
-            <Route path="/event/:id/tunai" element={<Guard allowedRoles={['admin', 'panitia']}><KasirTunai /></Guard>} />
+            <Route path="/event/:id/tunai" element={<Guard><KasirTunai /></Guard>} />
+            <Route path="/event/:id/petugas" element={<Guard allowedRoles={['admin', 'panitia']}><TimPetugas /></Guard>} />
 
             {/* Panitia / Admin only */}
             <Route
