@@ -79,7 +79,7 @@ export const sertifikatService = {
     try {
       const { error } = await supabase.rpc('simpan_pengaturan_sertifikat', {
         p_event_id: p.eventId,
-        p_kode_event: p.kodeEvent,
+        p_kode_event: p.kodeEvent || null,
         p_template_path: p.templatePath ?? null,
         p_posisi_x: p.posisiX,
         p_posisi_y: p.posisiY,
@@ -145,13 +145,16 @@ export const sertifikatService = {
     if (error) throw new Error(pesanStorage(error));
   },
 
-  /** Jumlah sertifikat yang sudah bernomor. Sejak ada satu saja, kode event tidak boleh berubah. */
+  /**
+   * Jumlah sertifikat yang sudah mulai dibuat (punya nomor urut, bernomor
+   * atau tidak). Sejak ada satu saja, kode event tidak boleh berubah.
+   */
   async jumlahBernomor(eventId: string): Promise<number> {
     const { count, error } = await supabase
       .from(TABEL)
       .select('id', { count: 'exact', head: true })
       .eq('event_id', eventId)
-      .not('nomor', 'is', null);
+      .not('nomor_urut', 'is', null);
     if (error) {
       logDbError(error, OperationType.LIST, TABEL);
       return 0;

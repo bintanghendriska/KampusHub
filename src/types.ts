@@ -158,13 +158,19 @@ export interface HasilVoucher {
 
 export type StatusSertifikat = 'perlu_konfirmasi' | 'menunggu' | 'diproses' | 'jadi' | 'gagal';
 export type DasarSertifikat = 'hadir' | 'konfirmasi_panitia';
-export type HurufSertifikat = 'Helvetica' | 'Helvetica-Bold' | 'Times-Roman' | 'Times-Bold' | 'Courier' | 'Courier-Bold';
+export type HurufSertifikat =
+  | 'Helvetica' | 'Helvetica-Bold' | 'Times-Roman' | 'Times-Bold' | 'Courier' | 'Courier-Bold'
+  /** Huruf piksel bergaya arcade, disertakan bersama aplikasi (migrasi 24). */
+  | 'PressStart2P';
 export type PerataanNama = 'kiri' | 'tengah' | 'kanan';
 
 /** Template dan posisi nama sertifikat untuk satu event. */
 export interface PengaturanSertifikat {
   eventId: string;
-  /** Bagian tengah nomor sertifikat, misalnya "SNT" pada KH/2026/SNT/0001. */
+  /**
+   * Bagian tengah nomor sertifikat, misalnya "SNT" pada KH/2026/SNT/0001.
+   * String kosong berarti sertifikat terbit tanpa nomor.
+   */
   kodeEvent: string;
   templatePath?: string;
   /** Titik tengah nama dalam persen, dihitung dari kiri atas halaman. */

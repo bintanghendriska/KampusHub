@@ -99,7 +99,7 @@ export function PengaturanTemplate({
       try {
         const bytes = await buatSertifikatPdf(template, isian, {
           nama: 'Nama Peserta Contoh',
-          nomor: formatNomorSertifikat(new Date(event.date).getFullYear(), isian.kodeEvent || 'KODE', 1),
+          nomor: isian.kodeEvent ? formatNomorSertifikat(new Date(event.date).getFullYear(), isian.kodeEvent, 1) : undefined,
           tautanVerifikasi: `${window.location.origin}/verify/contoh`,
         });
         if (batal) return;
@@ -209,7 +209,7 @@ export function PengaturanTemplate({
 
         <div className="space-y-1.5">
           <Input
-            label="Kode Event"
+            label="Kode Event (opsional)"
             placeholder="Contoh: SNT"
             value={isian.kodeEvent}
             maxLength={10}
@@ -217,10 +217,12 @@ export function PengaturanTemplate({
             onChange={e => ubah({ kodeEvent: normalisasiKodeEvent(e.target.value) })}
           />
           <p className="text-xs text-ink/60">
-            Dipakai di nomor sertifikat, misalnya {formatNomorSertifikat(new Date(event.date).getFullYear(), isian.kodeEvent || 'SNT', 1)}.
+            {isian.kodeEvent
+              ? `Dipakai di nomor sertifikat, misalnya ${formatNomorSertifikat(new Date(event.date).getFullYear(), isian.kodeEvent, 1)}.`
+              : 'Kosongkan kalau sertifikat tidak perlu nomor. Keasliannya tetap bisa dicek lewat tautan verifikasi.'}
             {kodeTerkunci
-              ? ' Terkunci karena nomor sertifikat sudah dibuat.'
-              : ' Tidak bisa diubah lagi setelah nomor sertifikat dibuat.'}
+              ? ' Terkunci karena sertifikat sudah mulai dibuat.'
+              : ' Tidak bisa diubah lagi setelah sertifikat mulai dibuat.'}
           </p>
         </div>
 
@@ -309,8 +311,8 @@ export function PengaturanTemplate({
             className="mt-0.5 h-5 w-5 shrink-0 accent-ink sm:h-4 sm:w-4"
           />
           <span>
-            Cetak nomor sertifikat dan tautan cek keaslian kecil di bawah halaman. Matikan kalau
-            desain Anda sudah punya tempat sendiri untuk itu.
+            Cetak {isian.kodeEvent ? 'nomor sertifikat dan ' : ''}tautan cek keaslian kecil di tengah bawah halaman.
+            Matikan kalau tulisan itu mengganggu desain Anda.
           </span>
         </label>
 

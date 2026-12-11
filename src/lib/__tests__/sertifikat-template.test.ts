@@ -26,6 +26,8 @@ describe('kode event', () => {
     expect(validasiKodeEvent('SNT')).toBeNull();
     expect(validasiKodeEvent('S')).not.toBeNull();
     expect(validasiKodeEvent('snt')).not.toBeNull();
+    // Kosong berarti sertifikat tanpa nomor.
+    expect(validasiKodeEvent('')).toBeNull();
   });
 });
 

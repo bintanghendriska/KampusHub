@@ -112,7 +112,7 @@ export function SertifikatEvent() {
   const target = ringkasan ? ringkasan.total - ringkasan.perluKonfirmasi : 0;
   const siapDibuat = ringkasan ? ringkasan.menunggu + ringkasan.diproses : 0;
   const templateSiap = Boolean(pengaturan?.templatePath);
-  // Tampilan saja: database tetap menolak perubahan kode setelah ada nomor.
+  // Tampilan saja: database tetap menolak perubahan kode setelah sertifikat mulai dibuat.
   const kodeTerkunci = bernomor > 0;
   const sedangBekerja = generate !== null || zip !== null || sibuk !== null;
 
@@ -333,7 +333,7 @@ export function SertifikatEvent() {
         </div>
 
         {!templateSiap && (
-          <p className="text-sm text-ink/70">Simpan template dan kode event dulu sebelum membuat sertifikat.</p>
+          <p className="text-sm text-ink/70">Unggah template dan simpan pengaturannya dulu sebelum membuat sertifikat.</p>
         )}
         {ringkasan && ringkasan.perluKonfirmasi > 0 && (
           <p className="mading-note text-sm">

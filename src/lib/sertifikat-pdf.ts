@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { PDFDocument } from 'pdf-lib';
+import type { PDFDocument, PDFFont } from 'pdf-lib';
+// Berkas huruf ikut dibangun bersama aplikasi, tetapi baru diunduh browser
+// saat huruf arcade benar-benar dipilih.
+import urlHurufArcade from '@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff?url';
 import { HurufSertifikat, PengaturanSertifikat } from '../types';
 import { bersihkanTeksPdf, hexKeRgb, koordinatNama, ukuranAgarMuat } from './sertifikat-template';
 
@@ -25,7 +28,9 @@ function pustaka(): Promise<PustakaPdf> {
   return pemuatan;
 }
 
-const NAMA_HURUF: Record<HurufSertifikat, 'Helvetica' | 'HelveticaBold' | 'TimesRoman' | 'TimesRomanBold' | 'Courier' | 'CourierBold'> = {
+type HurufBawaan = Exclude<HurufSertifikat, 'PressStart2P'>;
+
+const NAMA_HURUF: Record<HurufBawaan, 'Helvetica' | 'HelveticaBold' | 'TimesRoman' | 'TimesRomanBold' | 'Courier' | 'CourierBold'> = {
   'Helvetica': 'Helvetica',
   'Helvetica-Bold': 'HelveticaBold',
   'Times-Roman': 'TimesRoman',
@@ -33,6 +38,32 @@ const NAMA_HURUF: Record<HurufSertifikat, 'Helvetica' | 'HelveticaBold' | 'Times
   'Courier': 'Courier',
   'Courier-Bold': 'CourierBold',
 };
+
+let hurufArcade: Promise<ArrayBuffer> | null = null;
+function bytesHurufArcade(): Promise<ArrayBuffer> {
+  hurufArcade ??= fetch(urlHurufArcade).then(r => {
+    if (!r.ok) throw new Error('Huruf arcade gagal dimuat. Periksa koneksi, lalu coba lagi.');
+    return r.arrayBuffer();
+  });
+  // Kalau gagal, percobaan berikutnya mengunduh ulang.
+  hurufArcade.catch(() => { hurufArcade = null; });
+  return hurufArcade;
+}
+
+/**
+ * Menyematkan huruf nama ke dokumen. Huruf bawaan PDF tidak perlu berkas;
+ * huruf arcade disematkan sebagian (hanya huruf yang dipakai) lewat fontkit,
+ * yang sekaligus mengubah berkas WOFF menjadi huruf TrueType di dalam PDF.
+ */
+async function sematkanHuruf(dokumen: PDFDocument, huruf: HurufSertifikat): Promise<PDFFont> {
+  if (huruf === 'PressStart2P') {
+    const [{ default: fontkit }, bytes] = await Promise.all([import('@pdf-lib/fontkit'), bytesHurufArcade()]);
+    dokumen.registerFontkit(fontkit);
+    return dokumen.embedFont(bytes, { subset: true });
+  }
+  const { StandardFonts } = await pustaka();
+  return dokumen.embedFont(StandardFonts[NAMA_HURUF[huruf]]);
+}
 
 export interface TemplateSiap {
   dokumen: PDFDocument;
@@ -86,7 +117,7 @@ export async function buatSertifikatPdf(
   // panitia tahu, daripada terbit dengan tulisan pengganti.
   const nama = bersihkanTeksPdf(data.nama);
   if (!nama) throw new Error('Nama peserta kosong. Minta peserta mengisi nama di profil, lalu tekan Coba lagi.');
-  const huruf = await dokumen.embedFont(StandardFonts[NAMA_HURUF[tampilan.huruf]]);
+  const huruf = await sematkanHuruf(dokumen, tampilan.huruf);
   const ukuran = ukuranAgarMuat(
     tampilan.ukuranHuruf,
     huruf.widthOfTextAtSize(nama, tampilan.ukuranHuruf),

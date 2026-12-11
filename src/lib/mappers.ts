@@ -408,7 +408,7 @@ export function rowToVoucher(row: VoucherRow, terpakai = 0): Voucher {
 
 export interface PengaturanSertifikatRow {
   event_id: string;
-  kode_event: string;
+  kode_event: string | null;
   template_path: string | null;
   /* Kolom numeric bisa terbaca sebagai teks, jadi selalu diubah dengan Number(). */
   posisi_x: number | string;
@@ -423,7 +423,7 @@ export interface PengaturanSertifikatRow {
 export function rowToPengaturanSertifikat(row: PengaturanSertifikatRow): PengaturanSertifikat {
   return {
     eventId: row.event_id,
-    kodeEvent: row.kode_event,
+    kodeEvent: row.kode_event ?? '',
     templatePath: opsional(row.template_path),
     posisiX: Number(row.posisi_x),
     posisiY: Number(row.posisi_y),

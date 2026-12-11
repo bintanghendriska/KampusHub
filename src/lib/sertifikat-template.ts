@@ -21,6 +21,7 @@ export const HURUF_SERTIFIKAT: { nilai: HurufSertifikat; label: string }[] = [
   { nilai: 'Times-Roman', label: 'Times' },
   { nilai: 'Courier-Bold', label: 'Courier Tebal' },
   { nilai: 'Courier', label: 'Courier' },
+  { nilai: 'PressStart2P', label: 'Arcade (Press Start 2P)' },
 ];
 
 export const PERATAAN_NAMA: { nilai: PerataanNama; label: string }[] = [
@@ -49,8 +50,9 @@ export function normalisasiKodeEvent(teks: string): string {
   return teks.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
 }
 
+/** Kode boleh kosong: sertifikat lalu terbit tanpa nomor (migrasi 24). */
 export function validasiKodeEvent(kode: string): string | null {
-  if (!/^[A-Z0-9]{2,10}$/.test(kode)) {
+  if (kode !== '' && !/^[A-Z0-9]{2,10}$/.test(kode)) {
     return 'Kode event harus 2 sampai 10 huruf besar atau angka, misalnya SNT.';
   }
   return null;

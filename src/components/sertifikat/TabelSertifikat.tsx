@@ -148,7 +148,7 @@ export function TabelSertifikat({
                 <span className={cn('sticker shrink-0', status.kelas)}>{status.label}</span>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="stamp text-ink/80">{s.nomor ?? 'Belum bernomor'}</span>
+                <span className="stamp text-ink/80">{s.nomor ?? '-'}</span>
                 {s.diterbitkanPada && <span className="sticker bg-daun">Terbit</span>}
               </div>
               {s.status === 'gagal' && s.pesanGagal && (

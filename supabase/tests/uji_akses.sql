@@ -1,6 +1,6 @@
--- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, dan petugas event.
+-- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, petugas event, serta sertifikat tanpa nomor dan huruf arcade.
 --
--- Cara pakai: jalankan SETELAH migrasi 01 sampai 23, di Supabase Dashboard >
+-- Cara pakai: jalankan SETELAH migrasi 01 sampai 24, di Supabase Dashboard >
 -- SQL Editor, sekaligus satu berkas. Semua data uji dibuat di dalam satu
 -- transaksi yang dibatalkan di akhir (rollback), jadi database tidak berubah.
 --
@@ -318,6 +318,10 @@ select pg_temp.pastikan_ditolak(
   $$select public.simpan_pengaturan_sertifikat('e0000000-0000-4000-8000-00000000000a', 'XYZ',
       'e0000000-0000-4000-8000-00000000000a/template-uji.pdf', 50, 45, 32, 'Helvetica-Bold', '#121212', 'tengah', true)$$,
   'tidak bisa diubah', 'kode event terkunci setelah nomor dibuat');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_pengaturan_sertifikat('e0000000-0000-4000-8000-00000000000a', '',
+      'e0000000-0000-4000-8000-00000000000a/template-uji.pdf', 50, 45, 32, 'Helvetica-Bold', '#121212', 'tengah', true)$$,
+  'tidak bisa diubah', 'kode event tidak bisa dikosongkan setelah nomor dibuat');
 select public.simpan_pengaturan_sertifikat('e0000000-0000-4000-8000-00000000000a', 'SNT',
   'e0000000-0000-4000-8000-00000000000a/template-uji.pdf', 40, 50, 28, 'Times-Bold', '#003366', 'kiri', false);
 select pg_temp.pastikan(true, 'posisi nama tetap bisa diubah setelah nomor dibuat');
@@ -999,6 +1003,40 @@ select pg_temp.pastikan_ditolak(
 select pg_temp.pastikan_ditolak(
   $$select public.rekap_bayar_tunai('e0000000-0000-4000-8000-000000000081')$$,
   'petugas kasir', 'petugas yang dicabut tidak bisa membuka kasir lagi');
+select pg_temp.keluar();
+
+-- ============================================================
+-- 13. Sertifikat tanpa kode event dan huruf arcade (migrasi 24)
+--
+-- Event C milik panitia A, belum punya pengaturan sertifikat. Peserta 1
+-- hadir, jadi berhak atas sertifikat.
+-- ============================================================
+
+insert into public.rsvps (event_id, user_id, user_name, status, checked_in_at) values
+  ('e0000000-0000-4000-8000-00000000000c', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'checked-in', now() - interval '2 hours');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select public.simpan_pengaturan_sertifikat('e0000000-0000-4000-8000-00000000000c', '  ',
+  'e0000000-0000-4000-8000-00000000000c/template-uji.pdf', 50, 45, 32, 'PressStart2P', '#FFFFFF', 'tengah', true);
+select pg_temp.pastikan(
+  (select kode_event is null from public.pengaturan_sertifikat where event_id = 'e0000000-0000-4000-8000-00000000000c'),
+  'kode event boleh dikosongkan');
+select pg_temp.pastikan(
+  (select huruf from public.pengaturan_sertifikat where event_id = 'e0000000-0000-4000-8000-00000000000c') = 'PressStart2P',
+  'huruf arcade bisa dipilih untuk nama');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_pengaturan_sertifikat('e0000000-0000-4000-8000-00000000000c', '',
+      'e0000000-0000-4000-8000-00000000000c/template-uji.pdf', 50, 45, 32, 'ComicSans', '#FFFFFF', 'tengah', true)$$,
+  'huruf_check', 'huruf di luar daftar tetap ditolak');
+select public.sinkronkan_peserta_sertifikat('e0000000-0000-4000-8000-00000000000c');
+select pg_temp.pastikan(
+  (select v -> 0 ->> 'nomor' is null and jsonb_array_length(v) = 1
+     from (select public.ambil_antrean_sertifikat('e0000000-0000-4000-8000-00000000000c', 10) as v) a),
+  'tanpa kode event, sertifikat dibuat tanpa nomor');
+select pg_temp.pastikan_ditolak(
+  $$select public.simpan_pengaturan_sertifikat('e0000000-0000-4000-8000-00000000000c', 'ABC',
+      'e0000000-0000-4000-8000-00000000000c/template-uji.pdf', 50, 45, 32, 'Helvetica-Bold', '#121212', 'tengah', true)$$,
+  'tidak bisa diubah', 'kode event tidak bisa diisi setelah sertifikat tanpa nomor mulai dibuat');
 select pg_temp.keluar();
 
 -- SQL Editor menampilkan hasil perintah terakhir. Baris ini hanya tercapai
