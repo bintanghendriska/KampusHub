@@ -1150,7 +1150,23 @@ select pg_temp.pastikan_ditolak(
   format($$select public.check_out_rsvp('e0000000-0000-4000-8000-0000000025a4', %L)$$, current_setting('uji.kode_j2')),
   'sudah ditutup', 'pindai check-out lebih dari 1 jam setelah selesai ditolak');
 
+-- Petugas check-in (panitia B dijadikan petugas di G) ikut bisa check-out.
+select pg_temp.keluar();
+insert into public.petugas_event (event_id, user_id, tugas_check_in, tugas_kasir) values
+  ('e0000000-0000-4000-8000-0000000025a1', 'c0000000-0000-4000-8000-000000000002', true, false);
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000002');
+select pg_temp.pastikan(
+  public.layar_check_out('e0000000-0000-4000-8000-0000000025a1') ->> 'token' = current_setting('uji.token_g'),
+  'petugas check-in bisa membuka layar check-out');
+select pg_temp.pastikan(
+  public.check_out_rsvp('e0000000-0000-4000-8000-0000000025a1', current_setting('uji.kode_g1')) ->> 'hasil' = 'ulang',
+  'petugas check-in bisa memindai e-tiket untuk check-out');
+select pg_temp.pastikan_ditolak(
+  $$select public.layar_check_out('e0000000-0000-4000-8000-0000000025a4')$$,
+  'Hanya penyelenggara, petugas', 'petugas tidak bisa membuka layar check-out event lain');
+
 -- Sertifikat event J: hanya yang check-in dan check-out.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
 select public.sinkronkan_peserta_sertifikat('e0000000-0000-4000-8000-0000000025a4');
 select pg_temp.keluar();
 select pg_temp.pastikan(

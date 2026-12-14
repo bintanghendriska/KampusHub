@@ -243,8 +243,8 @@ export function TicketScanner() {
 
       {sebagaiPetugas && (
         <p className="mading-note" role="status">
-          Anda bertugas sebagai petugas check-in di event ini. Setiap check-in tercatat atas nama Anda, dan tugas ini
-          berakhir sendiri 1 jam setelah acara selesai.
+          Anda bertugas sebagai petugas check-in di event ini{event.wajibCheckOut ? ', termasuk check-out' : ''}. Setiap
+          catatan kehadiran tercatat atas nama Anda, dan tugas ini berakhir sendiri 1 jam setelah acara selesai.
         </p>
       )}
 

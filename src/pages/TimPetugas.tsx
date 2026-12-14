@@ -207,7 +207,7 @@ export function TimPetugas() {
               />
               <span>
                 <span className="flex items-center gap-1.5 font-bold"><ScanLine size={16} /> Check-in</span>
-                <span className="block text-ink/70">Memindai QR tiket, mengetik kode tiket, dan check-in manual.</span>
+                <span className="block text-ink/70">Memindai QR tiket, mengetik kode tiket, dan check-in manual. Di event wajib check-out, juga membuka layar check-out dan mencatat check-out.</span>
               </span>
             </label>
             {berbayar && (
