@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown, CheckCircle2, ScanLine, Banknote, BadgeCheck } from 'lucide-react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { format } from 'date-fns';
@@ -323,6 +323,9 @@ export function MyRSVPs() {
   const [loading, setLoading] = useState(true);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [ticketModalRsvp, setTicketModalRsvp] = useState<RsvpWithEvent | null>(null);
+  // ?tiket=<eventId> dari halaman event langsung membuka e-tiket event itu.
+  const [params, setParams] = useSearchParams();
+  const tiketDiminta = params.get('tiket');
   const [konfirmasiBatal, setKonfirmasiBatal] = useState<RsvpWithEvent | null>(null);
   const [menunggu, setMenunggu] = useState<PembayaranMenunggu[]>([]);
   const [tugas, setTugas] = useState<TugasPetugas[]>([]);
@@ -377,6 +380,14 @@ export function MyRSVPs() {
 
     fetchMyRSVPs();
   }, [profile]);
+
+  useEffect(() => {
+    if (loading || !tiketDiminta) return;
+    const cocok = rsvps.find(r => r.eventId === tiketDiminta && r.status !== 'waitlist');
+    if (cocok) setTicketModalRsvp(cocok);
+    // Parameter dibuang supaya tiket tidak terbuka lagi saat halaman dimuat ulang.
+    setParams(p => { p.delete('tiket'); return p; }, { replace: true });
+  }, [loading, tiketDiminta, rsvps, setParams]);
 
   if (loading) {
     return (
@@ -536,16 +547,17 @@ export function MyRSVPs() {
                     </p>
                   </div>
 
-                  <div className="flex flex-col gap-3 pt-3 border-t-2 border-dashed border-ink/20 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pt-4">
+                  {/* E-tiket jadi tombol utama yang lebar, karena itulah yang dibuka di pintu masuk. */}
+                  {rsvp.status !== 'waitlist' && (
+                    <Button className="w-full" onClick={() => setTicketModalRsvp(rsvp)}>
+                      <QrCode size={18} className="mr-2" />
+                      Lihat E-Tiket
+                    </Button>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t-2 border-dashed border-ink/20">
                     <span className="stamp text-ink/60">Mendaftar {format(new Date(rsvp.createdAt), 'dd.MM.yyyy')}</span>
-                    {/* Ponsel: Tiket jadi tombol utama yang lebar, karena itulah yang dibuka di pintu masuk. */}
                     <div className="flex items-center gap-2">
-                      {rsvp.status !== 'waitlist' && (
-                        <Button size="sm" className="flex-1 sm:flex-none" onClick={() => setTicketModalRsvp(rsvp)}>
-                          <QrCode size={16} className="mr-1.5" />
-                          Tiket
-                        </Button>
-                      )}
                       {/* Sertifikat diterbitkan panitia dan diunduh dari menu Sertifikat Saya. */}
                       {isEligibleForCertificate(rsvp, event) && (
                         <Link to="/sertifikat-saya" title="Sertifikat Saya" aria-label="Buka sertifikat di menu Sertifikat Saya">

@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Calendar, CalendarPlus, MapPin, Send, MessageSquare, Share2, ShieldCheck, Trash2, Download, Edit, BarChart3, Bookmark, BookmarkCheck, Hourglass, ScanLine, Ticket, Award, Tag, Banknote, Users } from 'lucide-react';
+import { Calendar, CalendarPlus, MapPin, Send, MessageSquare, Share2, ShieldCheck, Trash2, Download, Edit, BarChart3, Bookmark, BookmarkCheck, Hourglass, ScanLine, Ticket, Award, Tag, Banknote, Users, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { useAuth } from '../contexts/AuthContext';
@@ -643,10 +643,21 @@ export function EventDetail() {
 
           {myRsvp && myRsvp.status !== 'waitlist' && (
             <>
-              <Link to="/my-rsvps" className="mading-note flex items-center gap-2 hover:bg-stabilo">
-                <Ticket size={16} className="shrink-0" />
-                <span>Anda terdaftar. <span className="underline decoration-2 underline-offset-2">Lihat e-tiket</span></span>
-              </Link>
+              {/* E-tiket jadi tombol utama setelah terdaftar, karena itulah yang
+                  dicari peserta berikutnya. Tautannya langsung membuka tiket event ini. */}
+              <div className="space-y-3 rounded-lg border-2 border-ink bg-daun/30 p-3">
+                <p className="flex items-center gap-2 text-sm font-bold text-ink">
+                  <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" />
+                  Anda sudah terdaftar
+                </p>
+                <Link to={`/my-rsvps?tiket=${event.id}`} className="block">
+                  <Button size="lg" className="w-full" tabIndex={-1}>
+                    <Ticket size={20} className="mr-2" />
+                    Lihat E-Tiket
+                  </Button>
+                </Link>
+                <p className="text-xs text-ink/70">Tunjukkan QR di e-tiket ke panitia saat masuk acara.</p>
+              </div>
               {/* Tampil tepat setelah pendaftaran atau pembayaran berhasil,
                   saat perhatian peserta paling tinggi. Rumah permanennya
                   tetap e-tiket, karena halaman ini mudah ditinggalkan. */}
@@ -682,7 +693,8 @@ export function EventDetail() {
           ) : (
           <Button
             className="w-full"
-            size="lg"
+            // Setelah terdaftar, tombol batal mengecil supaya tidak menyaingi tombol e-tiket.
+            size={myRsvp ? 'md' : 'lg'}
             variant={myRsvp ? 'outline' : isFull ? 'stabilo' : 'primary'}
             onClick={() => (myRsvp ? setShowCancelModal(true) : setShowDaftarModal(true))}
             loading={actionLoading}
