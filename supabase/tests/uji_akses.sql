@@ -1,6 +1,6 @@
--- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, petugas event, sertifikat tanpa nomor dan huruf arcade, serta check-out.
+-- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, petugas event, sertifikat tanpa nomor dan huruf arcade, check-out, serta email peserta.
 --
--- Cara pakai: jalankan SETELAH migrasi 01 sampai 26, di Supabase Dashboard >
+-- Cara pakai: jalankan SETELAH migrasi 01 sampai 28, di Supabase Dashboard >
 -- SQL Editor, sekaligus satu berkas. Semua data uji dibuat di dalam satu
 -- transaksi yang dibatalkan di akhir (rollback), jadi database tidak berubah.
 --
@@ -1189,6 +1189,39 @@ select pg_temp.keluar();
 select pg_temp.pastikan(
   (select count(*) from public.sertifikat where event_id = 'e0000000-0000-4000-8000-0000000025a4') = 2,
   'setelah check-out manual, sinkron ulang membuatkan sertifikatnya');
+
+-- ============================================================
+-- 15. Email peserta untuk unduhan CSV (migrasi 28)
+--
+-- Event D milik panitia A, dengan peserta 1 dan 2 terdaftar.
+-- ============================================================
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan(
+  (select count(*) from jsonb_array_elements(public.email_peserta_event('e0000000-0000-4000-8000-00000000000d')) e
+    where e ->> 'email' in ('uji-peserta-1@contoh.invalid', 'uji-peserta-2@contoh.invalid')) = 2,
+  'penyelenggara mendapat email setiap pendaftar event-nya');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000002');
+select pg_temp.pastikan_ditolak(
+  $$select public.email_peserta_event('e0000000-0000-4000-8000-00000000000d')$$,
+  'Hanya penyelenggara', 'panitia lain tidak bisa mengambil email peserta');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000011');
+select pg_temp.pastikan_ditolak(
+  $$select public.email_peserta_event('e0000000-0000-4000-8000-00000000000d')$$,
+  'Hanya penyelenggara', 'peserta tidak bisa mengambil email peserta lain');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000099');
+select pg_temp.pastikan(
+  jsonb_array_length(public.email_peserta_event('e0000000-0000-4000-8000-00000000000d')) >= 2,
+  'admin bisa mengambil email peserta');
+
+select pg_temp.masuk_tamu();
+select pg_temp.pastikan_ditolak(
+  $$select public.email_peserta_event('e0000000-0000-4000-8000-00000000000d')$$,
+  'permission denied', 'tamu tidak bisa mengambil email peserta');
+select pg_temp.keluar();
 
 -- SQL Editor menampilkan hasil perintah terakhir. Baris ini hanya tercapai
 -- kalau tidak ada satu pun uji di atas yang gagal.

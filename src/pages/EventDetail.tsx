@@ -322,11 +322,23 @@ export function EventDetail() {
     }
   };
 
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
+    if (!event) return;
+    let email: Map<string, string>;
+    try {
+      email = await rsvpService.emailPeserta(event.id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengambil email peserta. Coba lagi.', 'error');
+      return;
+    }
+    // Setiap sel diapit tanda kutip supaya koma di nama atau program studi
+    // tidak menggeser kolom.
+    const sel = (nilai: string) => `"${nilai.replace(/"/g, '""')}"`;
     const csvContent = [
-      ['Nama', 'Status', 'Asal Peserta', 'Fakultas', 'Program Studi', 'Angkatan', 'Tanggal Daftar'],
+      ['Nama', 'Email', 'Status', 'Asal Peserta', 'Fakultas', 'Program Studi', 'Angkatan', 'Tanggal Daftar'],
       ...rsvps.map(r => [
         r.userName,
+        email.get(r.userId) || '-',
         r.status || 'registered',
         asalPeserta(r),
         r.fakultas || '-',
@@ -334,9 +346,10 @@ export function EventDetail() {
         r.angkatan || '-',
         new Date(r.createdAt).toLocaleString()
       ])
-    ].map(e => e.join(",")).join("\n");
+    ].map(baris => baris.map(sel).join(",")).join("\n");
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    // BOM di awal supaya Excel membaca nama beraksen sebagai UTF-8.
+    const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);

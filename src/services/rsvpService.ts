@@ -67,6 +67,21 @@ export const rsvpService = {
     }
   },
 
+  /**
+   * Email setiap pendaftar, dipetakan dari userId. Hanya penyelenggara event
+   * dan admin yang diizinkan database (migrasi 28).
+   */
+  async emailPeserta(eventId: string): Promise<Map<string, string>> {
+    try {
+      const { data, error } = await supabase.rpc('email_peserta_event', { p_event_id: eventId });
+      if (error) throw error;
+      const daftar = (data ?? []) as { userId: string; email: string }[];
+      return new Map(daftar.map(d => [d.userId, d.email]));
+    } catch (error) {
+      throwDbError(error, OperationType.LIST, TABLE);
+    }
+  },
+
   async getRSVPsForUser(userId: string): Promise<RSVP[]> {
     try {
       const { data, error } = await supabase
