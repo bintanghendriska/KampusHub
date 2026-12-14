@@ -101,7 +101,7 @@ export function LayarCheckOut() {
       </div>
 
       {status === 'belum-buka' && (
-        <p className="mading-note text-lg">Check-out dibuka pukul {jam(buka)} WIB, 30 menit sebelum acara selesai.</p>
+        <p className="mading-note text-lg">Check-out dibuka pukul {jam(buka)} WIB, 2 jam sebelum acara selesai.</p>
       )}
       {status === 'pindai-ditutup' && (
         <p className="mading-note text-lg">Check-out sudah ditutup pukul {jam(tutup)} WIB.</p>

@@ -1,6 +1,6 @@
 -- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, petugas event, sertifikat tanpa nomor dan huruf arcade, serta check-out.
 --
--- Cara pakai: jalankan SETELAH migrasi 01 sampai 25, di Supabase Dashboard >
+-- Cara pakai: jalankan SETELAH migrasi 01 sampai 26, di Supabase Dashboard >
 -- SQL Editor, sekaligus satu berkas. Semua data uji dibuat di dalam satu
 -- transaksi yang dibatalkan di akhir (rollback), jadi database tidak berubah.
 --
@@ -1045,7 +1045,7 @@ select pg_temp.keluar();
 -- Semua milik panitia A dan mewajibkan check-out, kecuali I.
 --   G: selesai 10 menit lagi, jendela check-out terbuka. Peserta 1 sudah
 --      check-in, peserta 2 baru terdaftar.
---   H: selesai 2 jam lagi, jendela belum terbuka.
+--   H: selesai 3 jam lagi, jendela belum terbuka.
 --   I: tidak mewajibkan check-out.
 --   J: selesai 2 jam lalu, pindai sudah ditutup. Peserta 1 check-in dan
 --      check-out, peserta 2 hanya check-in.
@@ -1054,7 +1054,7 @@ select pg_temp.keluar();
 insert into public.events (id, title, category, date, end_date, location, status, organizer_id, organizer_name, wajib_check_out) values
   ('e0000000-0000-4000-8000-0000000025a1', 'Uji Check-out G', 'Seminar', now() - interval '2 hours', now() + interval '10 minutes',
    'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', true),
-  ('e0000000-0000-4000-8000-0000000025a2', 'Uji Check-out H', 'Seminar', now() - interval '1 hour', now() + interval '2 hours',
+  ('e0000000-0000-4000-8000-0000000025a2', 'Uji Check-out H', 'Seminar', now() - interval '1 hour', now() + interval '3 hours',
    'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', true),
   ('e0000000-0000-4000-8000-0000000025a3', 'Uji Check-out I', 'Seminar', now() - interval '2 hours', now() + interval '10 minutes',
    'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', false),
@@ -1111,7 +1111,7 @@ select pg_temp.pastikan_ditolak(
 select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
 select pg_temp.pastikan_ditolak(
   $$select public.layar_check_out('e0000000-0000-4000-8000-0000000025a2')$$,
-  'baru dibuka 30 menit', 'layar check-out belum bisa dibuka lebih dari 30 menit sebelum selesai');
+  'baru dibuka 2 jam', 'layar check-out belum bisa dibuka lebih dari 2 jam sebelum selesai');
 select pg_temp.pastikan_ditolak(
   $$select public.layar_check_out('e0000000-0000-4000-8000-0000000025a3')$$,
   'tidak memakai check-out', 'event yang tidak mewajibkan check-out tidak punya layar');

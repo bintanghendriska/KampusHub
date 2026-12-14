@@ -283,7 +283,7 @@ export function TicketScanner() {
 
           {keluar && statusJendela === 'belum-buka' && (
             <div className="mading-note" role="status">
-              Check-out dibuka {waktuPanjang(jendelaKeluar.buka)} WIB, 30 menit sebelum acara selesai.
+              Check-out dibuka {waktuPanjang(jendelaKeluar.buka)} WIB, 2 jam sebelum acara selesai.
             </div>
           )}
           {keluar && statusJendela === 'pindai-ditutup' && (

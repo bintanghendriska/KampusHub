@@ -186,7 +186,7 @@ event dengan AI Gemini. Fitur AI bersifat opsional dan tidak aktif selama kunci 
 | FR-28 | Sistem harus menolak pembatalan pendaftaran untuk event berbayar yang sudah lunas, event yang sudah selesai, dan peserta yang sudah check-in. | Peserta | `cancel_rsvp()`, `registration.ts` |
 | FR-29 | Sistem harus mengunci harga event setelah ada yang membayar, dan menolak penghapusan event yang punya pembayaran lunas atau sudah selesai dengan peserta. | Panitia, Admin | trigger `jaga_harga_event` dan `jaga_hapus_event_berbayar`, `arsip.ts` |
 | FR-30 | Sistem harus menyembunyikan event dari Beranda, Jelajah, dan Disimpan 3 hari setelah selesai tanpa menghapus datanya, dan tetap menampilkannya di riwayat tiket peserta serta dasbor panitia. | Semua | `arsip.ts`, `eventService.ts`, `MyRSVPs.tsx`, `Dashboard.tsx` |
-| FR-31 | Sistem harus dapat mewajibkan check-out per event: peserta memindai QR di layar panitia yang berganti tiap 30 detik, mulai 30 menit sebelum acara selesai sampai 1 jam setelahnya, dengan cadangan pindai e-tiket dan check-out manual. Di event seperti itu, sertifikat hanya untuk peserta yang check-in dan check-out. | Panitia, Peserta | `LayarCheckOut.tsx`, `CheckOutMandiri.tsx`, `TicketScanner.tsx`, `25_check_out.sql` |
+| FR-31 | Sistem harus dapat mewajibkan check-out per event: peserta memindai QR di layar panitia yang berganti tiap 30 detik, mulai 2 jam sebelum acara selesai (tidak sebelum acara mulai) sampai 1 jam setelahnya, dengan cadangan pindai e-tiket dan check-out manual. Di event seperti itu, sertifikat hanya untuk peserta yang check-in dan check-out. | Panitia, Peserta | `LayarCheckOut.tsx`, `CheckOutMandiri.tsx`, `TicketScanner.tsx`, `25_check_out.sql`, `26_check_out_2_jam.sql` |
 
 ---
 

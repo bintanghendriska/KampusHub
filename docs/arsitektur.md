@@ -310,7 +310,7 @@ erDiagram
 | `cancel_rsvp` | Peserta | Ditolak untuk event berbayar, event yang sudah selesai, dan peserta yang sudah check-in. Setelah batal, peserta daftar tunggu terlama naik dan dikabari. |
 | `check_in_rsvp` | Penyelenggara, admin | Hanya penyelenggara event itu atau admin. Dibuka 2 jam sebelum mulai, ditutup 1 jam setelah selesai. Kode tiket harus milik event ini dan bukan daftar tunggu. Pindai ulang dilaporkan bersama jam dan cara check-in pertama. |
 | `check_in_manual` | Penyelenggara, admin | Sama seperti di atas, tetapi tetap bisa dipakai setelah pindai ditutup. |
-| `layar_check_out` | Penyelenggara, petugas check-in, admin | Hanya untuk event `wajib_check_out`, mulai 30 menit sebelum selesai sampai 1 jam setelahnya. Mengembalikan token QR layar yang berganti tiap 30 detik. Kuncinya di tabel `kunci_check_out`, tidak terbaca pengguna. |
+| `layar_check_out` | Penyelenggara, petugas check-in, admin | Hanya untuk event `wajib_check_out`, mulai 2 jam sebelum selesai (tidak sebelum mulai) sampai 1 jam setelahnya. Mengembalikan token QR layar yang berganti tiap 30 detik. Kuncinya di tabel `kunci_check_out`, tidak terbaca pengguna. |
 | `check_out_mandiri` | Peserta | Token dari QR layar harus dari 30 detik ini atau sebelumnya. Peserta harus sudah check-in. Dibatasi 10 kali per menit. |
 | `check_out_rsvp`, `check_out_manual` | Penyelenggara, petugas check-in, admin | Cadangan lewat e-tiket, aturannya sama dengan check-in. Manual tetap bisa setelah jendela ditutup. Di event wajib check-out, sertifikat hanya untuk peserta yang check-in dan check-out (`hadir_penuh`). |
 | `normalisasi_kode_tiket` | Aplikasi | Mengubah `kh-7f3k-9q2m` atau `KH7F3K9Q2M` menjadi kode baku. |

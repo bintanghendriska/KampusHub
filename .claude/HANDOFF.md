@@ -40,7 +40,7 @@ Aturan bisnis utama yang ditegakkan database:
 | Kode tiket 8 karakter acak, dicetak `KH-XXXX-XXXX`, isi QR dan bisa diketik | `buat_kode_tiket`, `normalisasi_kode_tiket` |
 | Check-in dibuka 2 jam sebelum mulai, pindai dan ketik kode ditutup 1 jam setelah selesai, manual tetap bisa | `check_in_rsvp`, `check_in_manual` (angka yang sama di `src/lib/check-in.ts`) |
 | Check-in hanya penyelenggara event itu atau admin; pindai ulang dilaporkan | migrasi 08 dan 14 |
-| Check-out (event `wajib_check_out`): QR layar berganti tiap 30 detik, dibuka 30 menit sebelum selesai, ditutup 1 jam setelahnya; sertifikat hanya untuk yang check-in dan check-out | migrasi 25, `statusJendelaCheckOut` di `src/lib/check-in.ts` |
+| Check-out (event `wajib_check_out`): QR layar berganti tiap 30 detik, dibuka 2 jam sebelum selesai (tidak sebelum mulai), ditutup 1 jam setelahnya; sertifikat hanya untuk yang check-in dan check-out | migrasi 25 dan 26, `statusJendelaCheckOut` di `src/lib/check-in.ts` |
 | Tidak bisa batal untuk event berbayar, event selesai, atau sudah check-in | `cancel_rsvp` dan `bolehBatalkan` di `src/lib/registration.ts` |
 | Event berbayar: kursi ditahan 30 menit, nominal dari database, server key hanya di Edge Function | migrasi 11, `supabase/functions/` |
 | Pembatas permintaan per aksi | migrasi 12 |

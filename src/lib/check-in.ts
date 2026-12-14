@@ -42,17 +42,17 @@ export function statusJendelaCheckIn(jadwal: JadwalEvent, sekarang: number = Dat
 
 /*
  * Jendela check-out, sama dengan pastikan_jendela_check_out di
- * 25_check_out.sql: dibuka 30 menit sebelum acara selesai dan ditutup pada
- * batas yang sama dengan pindai check-in.
+ * 26_check_out_2_jam.sql: dibuka 2 jam sebelum acara selesai, tapi tidak
+ * sebelum acara mulai, dan ditutup pada batas yang sama dengan pindai check-in.
  */
 
 /** Check-out dibuka sekian lama sebelum acara selesai. */
-export const CHECK_OUT_SEBELUM_SELESAI_MS = 30 * 60 * 1000;
+export const CHECK_OUT_SEBELUM_SELESAI_MS = 2 * 60 * 60 * 1000;
 
 export function jendelaCheckOut(jadwal: JadwalEvent): { buka: Date; tutup: Date } {
-  const { end } = rentangEvent(jadwal);
+  const { start, end } = rentangEvent(jadwal);
   return {
-    buka: new Date(end - CHECK_OUT_SEBELUM_SELESAI_MS),
+    buka: new Date(Math.max(start, end - CHECK_OUT_SEBELUM_SELESAI_MS)),
     tutup: new Date(end + TUTUP_SETELAH_SELESAI_MS),
   };
 }

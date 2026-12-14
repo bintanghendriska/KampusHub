@@ -48,10 +48,10 @@ describe('statusJendelaCheckIn', () => {
 });
 
 describe('jendela check-out', () => {
-  it('dibuka 30 menit sebelum selesai dan ditutup 1 jam setelahnya', () => {
-    // Angka ini harus sama dengan pastikan_jendela_check_out di 25_check_out.sql.
+  it('dibuka 2 jam sebelum selesai dan ditutup 1 jam setelahnya', () => {
+    // Angka ini harus sama dengan pastikan_jendela_check_out di 26_check_out_2_jam.sql.
     const { buka, tutup } = jendelaCheckOut(jadwal);
-    expect(buka.toISOString()).toBe('2026-10-10T03:30:00.000Z');
+    expect(buka.toISOString()).toBe('2026-10-10T02:00:00.000Z');
     expect(tutup.toISOString()).toBe('2026-10-10T05:00:00.000Z');
   });
 
@@ -59,6 +59,12 @@ describe('jendela check-out', () => {
     expect(statusJendelaCheckOut(jadwal, mulai)).toBe('belum-buka');
     expect(statusJendelaCheckOut(jadwal, selesai - CHECK_OUT_SEBELUM_SELESAI_MS - 1)).toBe('belum-buka');
     expect(statusJendelaCheckOut(jadwal, selesai - CHECK_OUT_SEBELUM_SELESAI_MS)).toBe('buka');
+  });
+
+  it('acara yang lebih pendek dari 2 jam: baru dibuka saat acara mulai', () => {
+    const pendek = { date: jadwal.date, endDate: '2026-10-10T02:00:00Z' };
+    expect(jendelaCheckOut(pendek).buka.toISOString()).toBe(jadwal.date.replace('Z', '.000Z'));
+    expect(statusJendelaCheckOut(pendek, mulai - 1)).toBe('belum-buka');
   });
 
   it('ditutup setelah batas, tinggal check-out manual', () => {

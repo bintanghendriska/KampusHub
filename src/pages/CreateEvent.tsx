@@ -480,7 +480,7 @@ export function CreateEvent() {
                 <span className="block font-bold">Wajib check-out</span>
                 <span className="block text-ink/70">
                   Absen kedua menjelang acara selesai, supaya peserta yang check-in lalu pulang tidak mendapat
-                  sertifikat. Peserta memindai QR di layar panitia mulai 30 menit sebelum acara selesai.
+                  sertifikat. Peserta memindai QR di layar panitia mulai 2 jam sebelum acara selesai.
                 </span>
               </span>
             </label>
