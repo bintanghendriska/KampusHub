@@ -1,6 +1,6 @@
--- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, petugas event, serta sertifikat tanpa nomor dan huruf arcade.
+-- Uji hak akses sertifikat, pembatas permintaan, check-in, bayar tunai, petugas event, sertifikat tanpa nomor dan huruf arcade, serta check-out.
 --
--- Cara pakai: jalankan SETELAH migrasi 01 sampai 24, di Supabase Dashboard >
+-- Cara pakai: jalankan SETELAH migrasi 01 sampai 25, di Supabase Dashboard >
 -- SQL Editor, sekaligus satu berkas. Semua data uji dibuat di dalam satu
 -- transaksi yang dibatalkan di akhir (rollback), jadi database tidak berubah.
 --
@@ -1038,6 +1038,141 @@ select pg_temp.pastikan_ditolak(
       'e0000000-0000-4000-8000-00000000000c/template-uji.pdf', 50, 45, 32, 'Helvetica-Bold', '#121212', 'tengah', true)$$,
   'tidak bisa diubah', 'kode event tidak bisa diisi setelah sertifikat tanpa nomor mulai dibuat');
 select pg_temp.keluar();
+
+-- ============================================================
+-- 14. Check-out (migrasi 25)
+--
+-- Semua milik panitia A dan mewajibkan check-out, kecuali I.
+--   G: selesai 10 menit lagi, jendela check-out terbuka. Peserta 1 sudah
+--      check-in, peserta 2 baru terdaftar.
+--   H: selesai 2 jam lagi, jendela belum terbuka.
+--   I: tidak mewajibkan check-out.
+--   J: selesai 2 jam lalu, pindai sudah ditutup. Peserta 1 check-in dan
+--      check-out, peserta 2 hanya check-in.
+-- ============================================================
+
+insert into public.events (id, title, category, date, end_date, location, status, organizer_id, organizer_name, wajib_check_out) values
+  ('e0000000-0000-4000-8000-0000000025a1', 'Uji Check-out G', 'Seminar', now() - interval '2 hours', now() + interval '10 minutes',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', true),
+  ('e0000000-0000-4000-8000-0000000025a2', 'Uji Check-out H', 'Seminar', now() - interval '1 hour', now() + interval '2 hours',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', true),
+  ('e0000000-0000-4000-8000-0000000025a3', 'Uji Check-out I', 'Seminar', now() - interval '2 hours', now() + interval '10 minutes',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', false),
+  ('e0000000-0000-4000-8000-0000000025a4', 'Uji Check-out J', 'Seminar', now() - interval '5 hours', now() - interval '2 hours',
+   'Aula', 'approved', 'c0000000-0000-4000-8000-000000000001', 'Uji Panitia A', true);
+
+insert into public.rsvps (event_id, user_id, user_name, status, checked_in_at, checked_out_at) values
+  ('e0000000-0000-4000-8000-0000000025a1', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'checked-in', now() - interval '1 hour', null),
+  ('e0000000-0000-4000-8000-0000000025a1', 'c0000000-0000-4000-8000-000000000012', 'Uji Peserta Dua', 'registered', null, null),
+  ('e0000000-0000-4000-8000-0000000025a2', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'checked-in', now() - interval '1 hour', null),
+  ('e0000000-0000-4000-8000-0000000025a3', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'checked-in', now() - interval '1 hour', null),
+  ('e0000000-0000-4000-8000-0000000025a4', 'c0000000-0000-4000-8000-000000000011', 'Uji Peserta Satu', 'checked-in', now() - interval '4 hours', now() - interval '2 hours'),
+  ('e0000000-0000-4000-8000-0000000025a4', 'c0000000-0000-4000-8000-000000000012', 'Uji Peserta Dua', 'checked-in', now() - interval '4 hours', null);
+
+select set_config('uji.kode_g1', (select kode_tiket from public.rsvps
+  where event_id = 'e0000000-0000-4000-8000-0000000025a1' and user_id = 'c0000000-0000-4000-8000-000000000011'), true);
+select set_config('uji.kode_j2', (select kode_tiket from public.rsvps
+  where event_id = 'e0000000-0000-4000-8000-0000000025a4' and user_id = 'c0000000-0000-4000-8000-000000000012'), true);
+-- Token dua slot lalu (60 sampai 90 detik lalu): sudah basi.
+select set_config('uji.token_lama',
+  public.token_check_out('e0000000-0000-4000-8000-0000000025a1', public.slot_check_out_sekarang() - 2), true);
+
+select pg_temp.pastikan(
+  (select wajib_check_out from public.events_with_counts where id = 'e0000000-0000-4000-8000-0000000025a1'),
+  'kolom wajib check-out ikut terbaca lewat events_with_counts');
+
+-- Peserta tidak bisa melihat atau membuat token.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000011');
+select pg_temp.pastikan_ditolak(
+  $$select public.layar_check_out('e0000000-0000-4000-8000-0000000025a1')$$,
+  'Hanya penyelenggara', 'peserta tidak bisa membuka layar check-out');
+select pg_temp.pastikan_ditolak(
+  $$select public.token_check_out('e0000000-0000-4000-8000-0000000025a1', 0)$$,
+  'permission denied', 'pembuat token tidak bisa dipanggil langsung');
+select pg_temp.pastikan_ditolak(
+  $$select public.catat_check_out('e0000000-0000-4000-8000-0000000025a1', auth.uid(), 'layar')$$,
+  'permission denied', 'fungsi inti check-out tidak bisa dipanggil langsung');
+select pg_temp.pastikan(
+  pg_temp.terlihat($$select count(*) from public.kunci_check_out$$) = 0,
+  'kunci QR layar tidak terbaca pengguna');
+select pg_temp.pastikan_ditolak(
+  $$select public.check_out_mandiri('e0000000-0000-4000-8000-0000000025a1', 'salah')$$,
+  'kedaluwarsa', 'token sembarang ditolak');
+select pg_temp.pastikan_ditolak(
+  format($$select public.check_out_mandiri('e0000000-0000-4000-8000-0000000025a1', %L)$$, current_setting('uji.token_lama')),
+  'kedaluwarsa', 'token yang sudah berganti dua kali ditolak');
+
+select pg_temp.masuk_tamu();
+select pg_temp.pastikan_ditolak(
+  $$select public.check_out_mandiri('e0000000-0000-4000-8000-0000000025a1', 'salah')$$,
+  'permission denied', 'tamu tidak bisa check-out');
+
+-- Panitia A membuka layar.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan_ditolak(
+  $$select public.layar_check_out('e0000000-0000-4000-8000-0000000025a2')$$,
+  'baru dibuka 30 menit', 'layar check-out belum bisa dibuka lebih dari 30 menit sebelum selesai');
+select pg_temp.pastikan_ditolak(
+  $$select public.layar_check_out('e0000000-0000-4000-8000-0000000025a3')$$,
+  'tidak memakai check-out', 'event yang tidak mewajibkan check-out tidak punya layar');
+select set_config('uji.token_g',
+  public.layar_check_out('e0000000-0000-4000-8000-0000000025a1') ->> 'token', true);
+
+-- Peserta memindai QR layar.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000011');
+do $$
+declare
+  v jsonb;
+begin
+  v := public.check_out_mandiri('e0000000-0000-4000-8000-0000000025a1', upper(current_setting('uji.token_g')));
+  perform pg_temp.pastikan(v ->> 'hasil' = 'baru', 'peserta check-out sendiri lewat QR layar');
+  perform pg_temp.pastikan(v -> 'peserta' ->> 'metode_check_out' = 'layar', 'cara check-out tercatat QR layar');
+  perform pg_temp.pastikan(v -> 'peserta' ->> 'checked_out_at' is not null, 'jam check-out tercatat');
+
+  v := public.check_out_mandiri('e0000000-0000-4000-8000-0000000025a1', current_setting('uji.token_g'));
+  perform pg_temp.pastikan(v ->> 'hasil' = 'ulang', 'memindai lagi dikenali sebagai check-out ulang');
+end $$;
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000012');
+select pg_temp.pastikan_ditolak(
+  format($$select public.check_out_mandiri('e0000000-0000-4000-8000-0000000025a1', %L)$$, current_setting('uji.token_g')),
+  'belum check-in', 'peserta yang belum check-in tidak bisa check-out');
+
+-- Jalur cadangan panitia.
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan(
+  public.check_out_rsvp('e0000000-0000-4000-8000-0000000025a1', current_setting('uji.kode_g1')) ->> 'hasil' = 'ulang',
+  'petugas memindai e-tiket peserta yang sudah check-out: dikenali sebagai ulang');
+select pg_temp.pastikan_ditolak(
+  $$select public.check_out_manual('e0000000-0000-4000-8000-0000000025a1', 'c0000000-0000-4000-8000-000000000012')$$,
+  'belum check-in', 'check-out manual untuk yang belum check-in ditolak');
+select pg_temp.pastikan_ditolak(
+  format($$select public.check_out_rsvp('e0000000-0000-4000-8000-0000000025a4', %L)$$, current_setting('uji.kode_j2')),
+  'sudah ditutup', 'pindai check-out lebih dari 1 jam setelah selesai ditolak');
+
+-- Sertifikat event J: hanya yang check-in dan check-out.
+select public.sinkronkan_peserta_sertifikat('e0000000-0000-4000-8000-0000000025a4');
+select pg_temp.keluar();
+select pg_temp.pastikan(
+  (select array_agg(user_id) from public.sertifikat where event_id = 'e0000000-0000-4000-8000-0000000025a4')
+    = array['c0000000-0000-4000-8000-000000000011'::uuid],
+  'yang check-in tanpa check-out tidak dibuatkan sertifikat');
+select pg_temp.pastikan(
+  (select count(*) from public.notifications
+    where user_id = 'c0000000-0000-4000-8000-000000000011'
+      and event_id = 'e0000000-0000-4000-8000-0000000025a1' and message like 'Check-out Anda%') = 1,
+  'peserta dikabari sekali saat check-out tercatat');
+
+select pg_temp.masuk_sebagai('c0000000-0000-4000-8000-000000000001');
+select pg_temp.pastikan(
+  public.check_out_manual('e0000000-0000-4000-8000-0000000025a4', 'c0000000-0000-4000-8000-000000000012')
+    -> 'peserta' ->> 'metode_check_out' = 'manual',
+  'check-out manual tetap bisa setelah jendela ditutup');
+select public.sinkronkan_peserta_sertifikat('e0000000-0000-4000-8000-0000000025a4');
+select pg_temp.keluar();
+select pg_temp.pastikan(
+  (select count(*) from public.sertifikat where event_id = 'e0000000-0000-4000-8000-0000000025a4') = 2,
+  'setelah check-out manual, sinkron ulang membuatkan sertifikatnya');
 
 -- SQL Editor menampilkan hasil perintah terakhir. Baris ini hanya tercapai
 -- kalau tidak ada satu pun uji di atas yang gagal.

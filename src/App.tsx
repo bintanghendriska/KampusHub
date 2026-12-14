@@ -41,6 +41,8 @@ const LupaSandi = lazy(() => import('./pages/LupaSandi').then(m => ({ default: m
 const AturSandi = lazy(() => import('./pages/AturSandi').then(m => ({ default: m.AturSandi })));
 const VoucherEvent = lazy(() => import('./pages/VoucherEvent').then(m => ({ default: m.VoucherEvent })));
 const TimPetugas = lazy(() => import('./pages/TimPetugas').then(m => ({ default: m.TimPetugas })));
+const LayarCheckOut = lazy(() => import('./pages/LayarCheckOut').then(m => ({ default: m.LayarCheckOut })));
+const CheckOutMandiri = lazy(() => import('./pages/CheckOutMandiri').then(m => ({ default: m.CheckOutMandiri })));
 const KasirTunai = lazy(() => import('./pages/KasirTunai').then(m => ({ default: m.KasirTunai })));
 const SyaratKetentuan = lazy(() => import('./pages/Informasi').then(m => ({ default: m.SyaratKetentuan })));
 const KebijakanRefund = lazy(() => import('./pages/Informasi').then(m => ({ default: m.KebijakanRefund })));
@@ -74,6 +76,8 @@ export default function App() {
           <Route path="/kebijakan-privasi" element={<KebijakanPrivasi />} />
           <Route path="/kontak" element={<Kontak />} />
           <Route path="/complete-profile" element={<Guard><CompleteProfile /></Guard>} />
+          {/* Tanpa Layout: ditampilkan layar penuh di TV atau proyektor. */}
+          <Route path="/event/:id/layar-check-out" element={<Guard><LayarCheckOut /></Guard>} />
 
           {/* Protected Routes. Di "/", pengunjung yang belum masuk melihat halaman depan publik. */}
           <Route element={<GerbangPublik />}>
@@ -89,6 +93,7 @@ export default function App() {
             <Route path="/dashboard" element={<Guard allowedRoles={['admin', 'panitia']}><Dashboard /></Guard>} />
             {/* Tanpa batas peran: petugas event bisa akun peserta biasa. Halamannya memeriksa tugas, dan database yang menolak. */}
             <Route path="/event/:id/scanner" element={<Guard><TicketScanner /></Guard>} />
+            <Route path="/checkout/:eventId" element={<Guard><CheckOutMandiri /></Guard>} />
             <Route path="/event/:id/analytics" element={<Guard allowedRoles={['admin', 'panitia']}><EventAnalytics /></Guard>} />
             <Route path="/event/:id/sertifikat" element={<Guard allowedRoles={['admin', 'panitia']}><SertifikatEvent /></Guard>} />
             <Route path="/event/:id/voucher" element={<Guard allowedRoles={['admin', 'panitia']}><VoucherEvent /></Guard>} />

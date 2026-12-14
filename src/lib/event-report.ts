@@ -159,7 +159,7 @@ export function downloadEventReport(event: Event, rsvps: RSVP[], reviews: Review
     pdf.text('NAMA', kolom[1], y);
     pdf.text('STATUS', kolom[2], y);
     pdf.text('FAKULTAS', kolom[3], y);
-    pdf.text('WAKTU CHECK-IN', kolom[4], y);
+    pdf.text(event.wajibCheckOut ? 'CHECK-IN - OUT' : 'WAKTU CHECK-IN', kolom[4], y);
     y += 8;
   };
 
@@ -182,11 +182,10 @@ export function downloadEventReport(event: Event, rsvps: RSVP[], reviews: Review
     pdf.text((r.fakultas || '-').slice(0, 16), kolom[3], y);
     pdf.setFont('courier', 'normal');
     pdf.setFontSize(8);
-    pdf.text(
-      r.checkedInAt ? new Date(r.checkedInAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-',
-      kolom[4],
-      y
-    );
+    const masuk = r.checkedInAt ? new Date(r.checkedInAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+    // Jam check-out saja: tanggalnya hampir selalu sama, dan kolomnya sempit.
+    const keluar = r.checkedOutAt ? ` - ${new Date(r.checkedOutAt).toLocaleTimeString('id-ID', { timeStyle: 'short' })}` : '';
+    pdf.text(masuk + keluar, kolom[4], y);
     pdf.setDrawColor(...GARIS);
     pdf.setLineWidth(0.2);
     pdf.line(margin, y + 2.5, w - margin, y + 2.5);

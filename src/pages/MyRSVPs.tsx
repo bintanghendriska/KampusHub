@@ -20,7 +20,7 @@ import { KonfirmasiBatalDaftar } from '../components/KonfirmasiBatalDaftar';
 import { eventBerbayar, formatRupiah, labelMetodeBayar } from '../lib/pembayaran';
 import { formatKodeBayar, labelBatasTunai } from '../lib/bayar-tunai';
 import { formatKodeTiket } from '../lib/ticket-code';
-import { jendelaCheckIn, statusJendelaCheckIn } from '../lib/check-in';
+import { jendelaCheckIn, jendelaCheckOut, statusJendelaCheckIn } from '../lib/check-in';
 import { buatGambarTiket } from '../lib/tiket-gambar';
 import { simpanBerkas } from '../lib/unduh';
 import { slugBerkas } from '../lib/sertifikat-template';
@@ -85,9 +85,14 @@ function TicketModal({
    */
   const [statusLangsung, setStatusLangsung] = useState<RSVPStatus>(rsvp.status ?? 'registered');
   const [jamHadir, setJamHadir] = useState<string | undefined>(rsvp.checkedInAt);
+  const [jamPulang, setJamPulang] = useState<string | undefined>(rsvp.checkedOutAt);
   const [baruSaja, setBaruSaja] = useState(false);
   const statusSebelumnya = useRef<RSVPStatus>(rsvp.status ?? 'registered');
   const checkedIn = statusLangsung === 'checked-in';
+  // Di event yang mewajibkan check-out, QR tetap ditampilkan setelah check-in
+  // sebagai cadangan kalau peserta tidak bisa memindai QR di layar panitia.
+  const perluCheckOut = !!event.wajibCheckOut && checkedIn && !jamPulang;
+  const { buka: bukaCheckOut } = jendelaCheckOut(event);
   const nama = holderName ?? rsvp.userName;
   // QR berisi kode tiket acak. Sebelum migrasi 14 dijalankan kodenya belum
   // ada, jadi QR memakai kode lama supaya check-in tetap bisa.
@@ -120,6 +125,7 @@ function TicketModal({
       statusSebelumnya.current = terbaru.status;
       setStatusLangsung(terbaru.status);
       setJamHadir(terbaru.checkedInAt);
+      setJamPulang(terbaru.checkedOutAt);
     });
   }, [event.id, userId]);
 
@@ -173,7 +179,7 @@ function TicketModal({
       </div>
 
       <div className="bg-white px-6 pb-6 space-y-4 text-center rounded-b-[10px]">
-        {checkedIn ? (
+        {checkedIn && !perluCheckOut ? (
           /* QR tidak diperlukan lagi setelah hadir tercatat, jadi digantikan
              cap supaya peserta langsung yakin tanpa membaca tulisan kecil. */
           <div
@@ -186,6 +192,9 @@ function TicketModal({
               <span className="stamp text-ink/80">
                 {format(new Date(jamHadir), 'd MMM yyyy · HH.mm', { locale: localeId })} WIB
               </span>
+            )}
+            {jamPulang && (
+              <span className="stamp text-ink/80">Check-out {format(new Date(jamPulang), 'HH.mm', { locale: localeId })} WIB</span>
             )}
             {baruSaja && <span className="text-xs font-bold text-ink/80">Baru saja dicatat panitia</span>}
           </div>
@@ -277,7 +286,18 @@ function TicketModal({
             lewat sekali, sedangkan e-tiket dibuka berulang sampai hari-H. */}
         <KartuGrupWA eventId={event.id} />
 
-        {checkedIn ? (
+        {perluCheckOut && phase !== 'past' ? (
+          <div className="rounded-lg border-2 border-ink bg-stabilo p-3 text-sm font-semibold text-ink">
+            Check-in tercatat. Jangan pulang dulu: mulai{' '}
+            {format(bukaCheckOut, 'HH.mm', { locale: localeId })} WIB, pindai QR di layar panitia untuk check-out.
+            Tanpa check-out, sertifikat tidak terbit.
+          </div>
+        ) : perluCheckOut ? (
+          <div className="rounded-lg border-2 border-ink bg-ink p-3 text-sm font-semibold text-white">
+            Anda check-in tapi tidak check-out, jadi sertifikat tidak terbit. Kalau Anda sebenarnya hadir sampai akhir,
+            minta panitia mencatat check-out manual.
+          </div>
+        ) : checkedIn ? (
           <div className="rounded-lg border-2 border-ink bg-daun/30 p-3 text-sm font-semibold text-ink">
             Sudah check-in. Sertifikat muncul di menu Sertifikat Saya setelah diterbitkan panitia.
           </div>

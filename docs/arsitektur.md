@@ -191,6 +191,8 @@ erDiagram
         text kode_tiket UK "8 karakter acak"
         timestamptz checked_in_at
         text metode_check_in "qr, kode, manual"
+        timestamptz checked_out_at "hanya di event wajib check-out"
+        text metode_check_out "layar, qr, kode, manual"
         text jenis_peserta "salinan saat mendaftar"
         text asal_instansi "salinan saat mendaftar"
         text fakultas "salinan saat mendaftar"
@@ -308,6 +310,9 @@ erDiagram
 | `cancel_rsvp` | Peserta | Ditolak untuk event berbayar, event yang sudah selesai, dan peserta yang sudah check-in. Setelah batal, peserta daftar tunggu terlama naik dan dikabari. |
 | `check_in_rsvp` | Penyelenggara, admin | Hanya penyelenggara event itu atau admin. Dibuka 2 jam sebelum mulai, ditutup 1 jam setelah selesai. Kode tiket harus milik event ini dan bukan daftar tunggu. Pindai ulang dilaporkan bersama jam dan cara check-in pertama. |
 | `check_in_manual` | Penyelenggara, admin | Sama seperti di atas, tetapi tetap bisa dipakai setelah pindai ditutup. |
+| `layar_check_out` | Penyelenggara, petugas check-in, admin | Hanya untuk event `wajib_check_out`, mulai 30 menit sebelum selesai sampai 1 jam setelahnya. Mengembalikan token QR layar yang berganti tiap 30 detik. Kuncinya di tabel `kunci_check_out`, tidak terbaca pengguna. |
+| `check_out_mandiri` | Peserta | Token dari QR layar harus dari 30 detik ini atau sebelumnya. Peserta harus sudah check-in. Dibatasi 10 kali per menit. |
+| `check_out_rsvp`, `check_out_manual` | Penyelenggara, petugas check-in, admin | Cadangan lewat e-tiket, aturannya sama dengan check-in. Manual tetap bisa setelah jendela ditutup. Di event wajib check-out, sertifikat hanya untuk peserta yang check-in dan check-out (`hadir_penuh`). |
 | `normalisasi_kode_tiket` | Aplikasi | Mengubah `kh-7f3k-9q2m` atau `KH7F3K9Q2M` menjadi kode baku. |
 | `verifikasi_sertifikat` | Siapa saja, tanpa login | Hanya mengembalikan data yang tercetak di sertifikat. Dibatasi 30 permintaan per menit per IP. |
 | `ringkasan_sertifikat`, `simpan_pengaturan_sertifikat`, `sinkronkan_peserta_sertifikat`, `setujui_sertifikat`, `ambil_antrean_sertifikat`, `catat_hasil_sertifikat`, `ulangi_sertifikat_gagal`, `buat_ulang_sertifikat`, `terbitkan_sertifikat`, `terbitkan_ulang_sertifikat` | Penyelenggara, admin | Alur sertifikat per event. Nomor sertifikat dibagikan database di bawah kunci baris event, sehingga tidak ada nomor ganda. |

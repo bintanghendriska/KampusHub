@@ -194,6 +194,49 @@ export const rsvpService = {
     }
   },
 
+  /** Token QR layar check-out yang sedang berlaku. Hanya untuk panitia dan petugas. */
+  async layarCheckOut(eventId: string): Promise<{ token: string; berlakuSampai: string }> {
+    try {
+      const { data, error } = await supabase.rpc('layar_check_out', { p_event_id: eventId });
+      if (error) throw error;
+      return data as { token: string; berlakuSampai: string };
+    } catch (error) {
+      throwDbError(error, OperationType.GET, TABLE);
+    }
+  },
+
+  /** Peserta check-out sendiri dengan token dari QR layar. */
+  async checkOutMandiri(eventId: string, token: string): Promise<HasilCheckIn> {
+    try {
+      const { data, error } = await supabase.rpc('check_out_mandiri', { p_event_id: eventId, p_token: token });
+      if (error) throw error;
+      return bacaHasilCheckIn(data);
+    } catch (error) {
+      throwDbError(error, OperationType.UPDATE, TABLE);
+    }
+  },
+
+  /** Cadangan: petugas memindai atau mengetik kode e-tiket untuk check-out. */
+  async checkOutRSVP(eventId: string, kode: string, cara: 'qr' | 'kode' = 'qr'): Promise<HasilCheckIn> {
+    try {
+      const { data, error } = await supabase.rpc('check_out_rsvp', { p_event_id: eventId, p_ticket: kode, p_cara: cara });
+      if (error) throw error;
+      return bacaHasilCheckIn(data);
+    } catch (error) {
+      throwDbError(error, OperationType.UPDATE, TABLE);
+    }
+  },
+
+  async checkOutManual(eventId: string, userId: string): Promise<HasilCheckIn> {
+    try {
+      const { data, error } = await supabase.rpc('check_out_manual', { p_event_id: eventId, p_user_id: userId });
+      if (error) throw error;
+      return bacaHasilCheckIn(data);
+    } catch (error) {
+      throwDbError(error, OperationType.UPDATE, TABLE);
+    }
+  },
+
   /**
    * Periksa keaslian sertifikat dari kodenya. Bisa dipanggil tanpa login:
    * fungsi database hanya mengembalikan isi sertifikat, bukan baris pendaftaran.

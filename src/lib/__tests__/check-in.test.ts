@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUKA_SEBELUM_MULAI_MS,
+  CHECK_OUT_SEBELUM_SELESAI_MS,
   TUTUP_SETELAH_SELESAI_MS,
   jamWib,
   jendelaCheckIn,
   labelMetodeCheckIn,
+  jendelaCheckOut,
   statusJendelaCheckIn,
+  statusJendelaCheckOut,
 } from '../check-in';
 
 // 08.00 sampai 11.00 WIB.
@@ -44,11 +47,32 @@ describe('statusJendelaCheckIn', () => {
   });
 });
 
+describe('jendela check-out', () => {
+  it('dibuka 30 menit sebelum selesai dan ditutup 1 jam setelahnya', () => {
+    // Angka ini harus sama dengan pastikan_jendela_check_out di 25_check_out.sql.
+    const { buka, tutup } = jendelaCheckOut(jadwal);
+    expect(buka.toISOString()).toBe('2026-10-10T03:30:00.000Z');
+    expect(tutup.toISOString()).toBe('2026-10-10T05:00:00.000Z');
+  });
+
+  it('belum buka selama sebagian besar acara', () => {
+    expect(statusJendelaCheckOut(jadwal, mulai)).toBe('belum-buka');
+    expect(statusJendelaCheckOut(jadwal, selesai - CHECK_OUT_SEBELUM_SELESAI_MS - 1)).toBe('belum-buka');
+    expect(statusJendelaCheckOut(jadwal, selesai - CHECK_OUT_SEBELUM_SELESAI_MS)).toBe('buka');
+  });
+
+  it('ditutup setelah batas, tinggal check-out manual', () => {
+    expect(statusJendelaCheckOut(jadwal, selesai + TUTUP_SETELAH_SELESAI_MS)).toBe('buka');
+    expect(statusJendelaCheckOut(jadwal, selesai + TUTUP_SETELAH_SELESAI_MS + 1)).toBe('pindai-ditutup');
+  });
+});
+
 describe('labelMetodeCheckIn', () => {
   it('menamai ketiga cara check-in', () => {
     expect(labelMetodeCheckIn('qr')).toBe('Pindai QR');
     expect(labelMetodeCheckIn('kode')).toBe('Ketik kode');
     expect(labelMetodeCheckIn('manual')).toBe('Manual');
+    expect(labelMetodeCheckIn('layar')).toBe('QR layar');
   });
 
   it('memakai label umum untuk check-in sebelum migrasi 14', () => {

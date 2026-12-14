@@ -61,6 +61,7 @@ export function CreateEvent() {
     rsvpDeadline: '',
     terbukaUmum: false,
     harga: '',
+    wajibCheckOut: false,
   });
 
   /*
@@ -94,6 +95,7 @@ export function CreateEvent() {
               capacity: event.capacity?.toString() || '',
               terbukaUmum: event.terbukaUmum ?? false,
               harga: event.harga ? String(event.harga) : '',
+              wajibCheckOut: event.wajibCheckOut ?? false,
               rsvpDeadline: keInputLokal(event.rsvpDeadline),
             });
             setStatusAsal(event.status);
@@ -466,6 +468,22 @@ export function CreateEvent() {
                 ))}
               </div>
             </fieldset>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-ink bg-white p-3 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={formData.wajibCheckOut}
+                onChange={e => setFormData({ ...formData, wajibCheckOut: e.target.checked })}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-ink"
+              />
+              <span>
+                <span className="block font-bold">Wajib check-out</span>
+                <span className="block text-ink/70">
+                  Absen kedua menjelang acara selesai, supaya peserta yang check-in lalu pulang tidak mendapat
+                  sertifikat. Peserta memindai QR di layar panitia mulai 30 menit sebelum acara selesai.
+                </span>
+              </span>
+            </label>
 
             <div className="space-y-1.5">
               <Input

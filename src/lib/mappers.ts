@@ -13,6 +13,7 @@ import {
   HurufSertifikat,
   JenisPeserta,
   MetodeCheckIn,
+  MetodeCheckOut,
   Notification,
   Pembayaran,
   PengajuanPanitia,
@@ -133,6 +134,8 @@ export interface EventRow {
   terbuka_umum?: boolean | null;
   /* Belum ada sebelum migrasi 11_pembayaran.sql dijalankan. */
   harga?: number | null;
+  /* Belum ada sebelum migrasi 25_check_out.sql dijalankan. */
+  wajib_check_out?: boolean | null;
   created_at: string;
   /* Empat kolom berikut hanya ada saat dibaca dari view events_with_counts. */
   attendee_count?: number;
@@ -160,6 +163,7 @@ export function rowToEvent(row: EventRow): Event {
     rsvpDeadline: opsional(row.rsvp_deadline),
     terbukaUmum: opsional(row.terbuka_umum),
     harga: opsional(row.harga),
+    wajibCheckOut: opsional(row.wajib_check_out),
     alasanPenolakan: opsional(row.alasan_penolakan),
     attendeeCount: opsional(row.attendee_count),
     waitlistCount: opsional(row.waitlist_count),
@@ -192,6 +196,7 @@ export function eventToRow(event: Partial<Event>): Record<string, unknown> {
   if (event.rsvpDeadline !== undefined) row.rsvp_deadline = event.rsvpDeadline || null;
   if (event.terbukaUmum !== undefined) row.terbuka_umum = event.terbukaUmum;
   if (event.harga !== undefined) row.harga = event.harga;
+  if (event.wajibCheckOut !== undefined) row.wajib_check_out = event.wajibCheckOut;
   return row;
 }
 
@@ -213,6 +218,9 @@ export interface RsvpRow {
   /* Dua kolom ini baru ada setelah 14_tiket_dan_check_in.sql dijalankan. */
   kode_tiket?: string | null;
   metode_check_in?: MetodeCheckIn | null;
+  /* Dua kolom ini baru ada setelah 25_check_out.sql dijalankan. */
+  checked_out_at?: string | null;
+  metode_check_out?: MetodeCheckOut | null;
   created_at: string;
 }
 
@@ -237,6 +245,8 @@ export function rowToRsvp(row: RsvpRow): RSVP {
     asalInstansi: opsional(row.asal_instansi),
     kodeTiket: opsional(row.kode_tiket),
     metodeCheckIn: opsional(row.metode_check_in),
+    checkedOutAt: opsional(row.checked_out_at),
+    metodeCheckOut: opsional(row.metode_check_out),
   };
 }
 

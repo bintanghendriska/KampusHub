@@ -13,13 +13,13 @@ import { rsvpService } from '../services/rsvpService';
 import { petugasService } from '../services/petugasService';
 import { aksesEvent } from '../lib/petugas';
 import { Event, RSVP } from '../types';
-import { CheckCircle, AlertCircle, AlertTriangle, ScanLine, Search, Keyboard } from 'lucide-react';
+import { CheckCircle, AlertCircle, AlertTriangle, ScanLine, Search, Keyboard, MonitorUp } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { BackButton } from '../components/ui/BackButton';
 import { StatusPill } from '../components/ui/StatusPill';
 import { PhaseTag } from '../components/ui/PhaseTag';
 import { getEventPhase } from '../lib/event-phase';
-import { jamWib, jendelaCheckIn, labelMetodeCheckIn, statusJendelaCheckIn } from '../lib/check-in';
+import { jamWib, jendelaCheckIn, jendelaCheckOut, labelMetodeCheckIn, statusJendelaCheckIn, statusJendelaCheckOut } from '../lib/check-in';
 import { formatKodeTiket, normalisasiKodeTiket } from '../lib/ticket-code';
 import { keteranganPeserta } from '../lib/peserta';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -53,6 +53,8 @@ export function TicketScanner() {
   const [konfirmasiId, setKonfirmasiId] = useState<string | null>(null);
   const [memprosesId, setMemprosesId] = useState<string | null>(null);
   const [sebagaiPetugas, setSebagaiPetugas] = useState(false);
+  // Hanya bisa 'keluar' di event yang mewajibkan check-out.
+  const [mode, setMode] = useState<'masuk' | 'keluar'>('masuk');
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const prosesPindaiRef = useRef<(kode: string) => Promise<void>>(async () => {});
   usePageTitle('Scanner Tiket');
@@ -90,7 +92,11 @@ export function TicketScanner() {
     return () => clearInterval(timer);
   }, []);
 
-  const statusJendela = event ? statusJendelaCheckIn(event, sekarang) : 'belum-buka';
+  const keluar = mode === 'keluar';
+  const aksi = keluar ? 'check-out' : 'check-in';
+  const statusJendela = !event
+    ? 'belum-buka'
+    : keluar ? statusJendelaCheckOut(event, sekarang) : statusJendelaCheckIn(event, sekarang);
   const bolehPindai = statusJendela === 'buka';
 
   const muatUlangDaftar = async () => {
@@ -102,7 +108,9 @@ export function TicketScanner() {
   const prosesKode = async (kode: string, cara: 'qr' | 'kode'): Promise<boolean> => {
     if (!event) return false;
     try {
-      const h = await rsvpService.checkInRSVP(event.id, kode, cara);
+      const h = keluar
+        ? await rsvpService.checkOutRSVP(event.id, kode, cara)
+        : await rsvpService.checkInRSVP(event.id, kode, cara);
       setHasil({ jenis: h.ulang ? 'ulang' : 'baru', peserta: h.peserta });
       await muatUlangDaftar();
       return true;
@@ -176,7 +184,9 @@ export function TicketScanner() {
     if (!event) return;
     setMemprosesId(peserta.userId);
     try {
-      const h = await rsvpService.checkInManual(event.id, peserta.userId);
+      const h = keluar
+        ? await rsvpService.checkOutManual(event.id, peserta.userId)
+        : await rsvpService.checkInManual(event.id, peserta.userId);
       setHasil({ jenis: h.ulang ? 'ulang' : 'baru', peserta: h.peserta });
       await muatUlangDaftar();
     } catch (err) {
@@ -199,9 +209,13 @@ export function TicketScanner() {
 
   const phase = getEventPhase(event, sekarang);
   const { buka, tutupPindai } = jendelaCheckIn(event);
+  const jendelaKeluar = jendelaCheckOut(event);
   const attendees = rsvps.filter(r => r.status !== 'waitlist');
   const checkedInCount = attendees.filter(r => r.status === 'checked-in').length;
-  const progress = attendees.length ? (checkedInCount / attendees.length) * 100 : 0;
+  const checkedOutCount = attendees.filter(r => r.checkedOutAt).length;
+  // Mode check-out menghitung dari peserta yang sudah check-in.
+  const [tercatat, dari] = keluar ? [checkedOutCount, checkedInCount] : [checkedInCount, attendees.length];
+  const progress = dari ? (tercatat / dari) * 100 : 0;
 
   const kataCari = cari.trim().toLowerCase();
   const daftarTampil = attendees
@@ -234,25 +248,63 @@ export function TicketScanner() {
         </p>
       )}
 
+      {event.wajibCheckOut && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border-2 border-ink bg-white p-1" role="group" aria-label="Jenis absen">
+            {(['masuk', 'keluar'] as const).map(m => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => { setMode(m); setHasil(null); setKonfirmasiId(null); }}
+                className={cn('min-h-10 rounded-md px-4 text-sm font-bold text-ink', mode === m && 'bg-stabilo')}
+              >
+                {m === 'masuk' ? 'Check-in' : 'Check-out'}
+              </button>
+            ))}
+          </div>
+          <Button variant="outline" onClick={() => navigate(`/event/${event.id}/layar-check-out`)}>
+            <MonitorUp size={16} className="mr-2" />
+            Buka layar check-out
+          </Button>
+          <p className="basis-full text-xs text-ink/70">
+            Event ini mewajibkan check-out. Cara utamanya: tampilkan layar check-out di TV atau proyektor, lalu peserta
+            memindainya sendiri. Mode Check-out di sini adalah cadangan untuk peserta yang ponselnya bermasalah.
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="mading-card p-4 space-y-5 sm:p-6">
           <div className="flex items-center gap-2 text-ink font-bold">
             <ScanLine size={20} />
-            Pindai QR Tiket
+            {keluar ? 'Pindai QR Tiket untuk Check-out' : 'Pindai QR Tiket'}
           </div>
 
-          {statusJendela === 'belum-buka' && (
+          {keluar && statusJendela === 'belum-buka' && (
+            <div className="mading-note" role="status">
+              Check-out dibuka {waktuPanjang(jendelaKeluar.buka)} WIB, 30 menit sebelum acara selesai.
+            </div>
+          )}
+          {keluar && statusJendela === 'pindai-ditutup' && (
+            <div className="rounded-lg border-2 border-ink bg-ink p-3 text-sm font-semibold text-white" role="status">
+              Pindai check-out sudah ditutup sejak {waktuPanjang(jendelaKeluar.tutup)} WIB. Peserta yang hadir sampai
+              akhir tapi belum tercatat bisa dicatat lewat Check-out Manual di daftar.
+            </div>
+          )}
+
+          {!keluar && statusJendela === 'belum-buka' && (
             <div className="mading-note" role="status">
               Check-in dibuka {waktuPanjang(buka)} WIB, 2 jam sebelum acara dimulai. Kamera pemindai
               menyala sendiri saat waktunya tiba.
             </div>
           )}
-          {statusJendela === 'buka' && (phase === 'upcoming' || phase === 'soon') && (
+          {!keluar && statusJendela === 'buka' && (phase === 'upcoming' || phase === 'soon') && (
             <div className="mading-note" role="status">
               Acara belum mulai, tapi check-in sudah dibuka untuk peserta yang datang lebih awal.
             </div>
           )}
-          {statusJendela === 'pindai-ditutup' && (
+          {!keluar && statusJendela === 'pindai-ditutup' && (
             <div className="rounded-lg border-2 border-ink bg-ink p-3 text-sm font-semibold text-white" role="status">
               Pindai dan ketik kode sudah ditutup sejak {waktuPanjang(tutupPindai)} WIB. Peserta yang
               benar-benar hadir tapi belum tercatat bisa dicatat lewat Check-in Manual di daftar.
@@ -274,18 +326,18 @@ export function TicketScanner() {
               {hasil.jenis === 'ulang' && <AlertTriangle size={24} className="shrink-0" />}
               {hasil.jenis === 'galat' && <AlertCircle size={24} className="shrink-0" />}
               {hasil.jenis === 'galat' ? (
-                <p className="font-bold">Gagal check-in. {hasil.pesan}</p>
+                <p className="font-bold">Gagal {aksi}. {hasil.pesan}</p>
               ) : (
                 <div className="space-y-0.5">
                   <p className="font-bold">
-                    {hasil.jenis === 'baru' ? 'Berhasil check-in: ' : 'Sudah check-in sebelumnya: '}
+                    {hasil.jenis === 'baru' ? `Berhasil ${aksi}: ` : `Sudah ${aksi} sebelumnya: `}
                     {hasil.peserta.userName}
                   </p>
                   <p className="text-sm">{keteranganPeserta(hasil.peserta)}</p>
-                  {hasil.jenis === 'ulang' && hasil.peserta.checkedInAt && (
+                  {hasil.jenis === 'ulang' && (keluar ? hasil.peserta.checkedOutAt : hasil.peserta.checkedInAt) && (
                     <p className="text-sm font-semibold">
-                      Tercatat pukul {jamWib(hasil.peserta.checkedInAt)} WIB lewat{' '}
-                      {labelMetodeCheckIn(hasil.peserta.metodeCheckIn).toLowerCase()}. Pastikan orangnya sama.
+                      Tercatat pukul {jamWib((keluar ? hasil.peserta.checkedOutAt : hasil.peserta.checkedInAt)!)} WIB lewat{' '}
+                      {labelMetodeCheckIn(keluar ? hasil.peserta.metodeCheckOut : hasil.peserta.metodeCheckIn).toLowerCase()}. Pastikan orangnya sama.
                     </p>
                   )}
                 </div>
@@ -323,7 +375,7 @@ export function TicketScanner() {
                     className="min-h-11 min-w-0 flex-1 rounded-lg border-2 border-ink bg-white px-3 py-2 font-mono text-base tracking-widest text-ink outline-none focus:shadow-sticker"
                   />
                   <Button type="submit" loading={memprosesKode} disabled={!kodeKetik.trim()}>
-                    Check-in
+                    {keluar ? 'Check-out' : 'Check-in'}
                   </Button>
                 </div>
               </form>
@@ -340,7 +392,7 @@ export function TicketScanner() {
           <div className="space-y-3 mb-4">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="font-editorial font-extrabold text-xl text-ink">Daftar Kehadiran</h3>
-              <span className="stamp text-ink tabular-nums">{checkedInCount}/{attendees.length} hadir</span>
+              <span className="stamp text-ink tabular-nums">{tercatat}/{dari} {keluar ? 'check-out' : 'hadir'}</span>
             </div>
             <div className="h-3 rounded-md border-2 border-ink bg-white overflow-hidden" aria-hidden="true">
               <div className={`h-full bg-daun ${progress > 0 ? 'border-r-2 border-ink' : ''}`} style={{ width: `${progress}%` }} />
@@ -360,7 +412,11 @@ export function TicketScanner() {
           </div>
           <div className="space-y-2.5 lg:flex-1 lg:overflow-y-auto lg:pr-1">
             {daftarTampil.map(rsvp => {
-              const hadir = rsvp.status === 'checked-in';
+              // Di mode check-out, "sudah tercatat" berarti sudah check-out, dan
+              // peserta yang belum check-in tidak bisa dicatat sama sekali.
+              const hadir = keluar ? !!rsvp.checkedOutAt : rsvp.status === 'checked-in';
+              const belumMasuk = keluar && rsvp.status !== 'checked-in';
+              const jam = keluar ? rsvp.checkedOutAt : rsvp.checkedInAt;
               const minta = konfirmasiId === rsvp.userId;
               return (
                 <div key={rsvp.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-3 rounded-lg border-2 border-ink/15 bg-paper">
@@ -376,13 +432,15 @@ export function TicketScanner() {
                     */}
                   {hadir ? (
                     <div className="ml-auto shrink-0 text-right space-y-1">
-                      <StatusPill status="checked-in" label="Hadir" />
-                      {rsvp.checkedInAt && (
+                      <StatusPill status="checked-in" label={keluar ? 'Check-out' : 'Hadir'} />
+                      {jam && (
                         <p className="stamp text-ink/60">
-                          {jamWib(rsvp.checkedInAt)} · {labelMetodeCheckIn(rsvp.metodeCheckIn)}
+                          {jamWib(jam)} · {labelMetodeCheckIn(keluar ? rsvp.metodeCheckOut : rsvp.metodeCheckIn)}
                         </p>
                       )}
                     </div>
+                  ) : belumMasuk ? (
+                    <span className="ml-auto shrink-0 text-xs font-semibold text-ink/60">Belum check-in</span>
                   ) : minta ? (
                     // Di ponsel pindah ke baris sendiri selebar kartu, supaya nama tetap terbaca.
                     <div className="flex w-full gap-2 sm:w-auto sm:shrink-0">
@@ -390,7 +448,7 @@ export function TicketScanner() {
                         Batal
                       </Button>
                       <Button size="sm" variant="success" className="flex-1 sm:flex-none" loading={memprosesId === rsvp.userId} onClick={() => checkInManual(rsvp)}>
-                        Yakin hadir
+                        {keluar ? 'Yakin check-out' : 'Yakin hadir'}
                       </Button>
                     </div>
                   ) : (
@@ -400,9 +458,9 @@ export function TicketScanner() {
                       className="ml-auto shrink-0"
                       onClick={() => setKonfirmasiId(rsvp.userId)}
                       disabled={statusJendela === 'belum-buka'}
-                      title={statusJendela === 'belum-buka' ? 'Check-in belum dibuka' : undefined}
+                      title={statusJendela === 'belum-buka' ? `${keluar ? 'Check-out' : 'Check-in'} belum dibuka` : undefined}
                     >
-                      Check-in Manual
+                      {keluar ? 'Check-out Manual' : 'Check-in Manual'}
                     </Button>
                   )}
                 </div>

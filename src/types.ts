@@ -262,6 +262,8 @@ export interface Event {
   harga?: number;
   /** Kursi yang sedang ditahan untuk pembayaran yang belum selesai. */
   kursiDitahan?: number;
+  /** Peserta harus check-out menjelang acara selesai supaya berhak sertifikat (migrasi 25). */
+  wajibCheckOut?: boolean;
   /** Diisi admin saat menolak event, supaya penyelenggara tahu apa yang harus diperbaiki. */
   alasanPenolakan?: string;
   // Counter yang dijaga secara atomik oleh transaksi RSVP.
@@ -293,10 +295,15 @@ export interface RSVP {
   /** Kode acak 8 karakter untuk QR dan check-in. Kosong sebelum migrasi 14 dijalankan. */
   kodeTiket?: string;
   metodeCheckIn?: MetodeCheckIn;
+  checkedOutAt?: string;
+  metodeCheckOut?: MetodeCheckOut;
 }
 
 /** Cara peserta tercatat hadir: QR dipindai, kode diketik, atau dicentang manual. */
 export type MetodeCheckIn = 'qr' | 'kode' | 'manual';
+
+/** Cara peserta check-out: memindai QR di layar panitia, atau salah satu cara check-in. */
+export type MetodeCheckOut = MetodeCheckIn | 'layar';
 
 export interface HasilCheckIn {
   /** true kalau peserta sudah tercatat hadir sebelum check-in ini. */

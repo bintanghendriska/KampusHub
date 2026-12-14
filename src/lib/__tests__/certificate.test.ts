@@ -42,6 +42,13 @@ describe('isEligibleForCertificate', () => {
     const setelahSelesai = new Date(eventStart.getTime() + 5 * jam);
     expect(isEligibleForCertificate({ ...rsvp, status: 'registered' }, event, setelahSelesai)).toBe(false);
   });
+
+  it('di event wajib check-out, check-in saja tidak cukup', () => {
+    const setelahSelesai = new Date(eventStart.getTime() + 5 * jam);
+    const wajib = { ...event, wajibCheckOut: true };
+    expect(isEligibleForCertificate(rsvp, wajib, setelahSelesai)).toBe(false);
+    expect(isEligibleForCertificate({ ...rsvp, checkedOutAt: setelahSelesai.toISOString() }, wajib, setelahSelesai)).toBe(true);
+  });
 });
 
 describe('certificateVerifyUrl', () => {

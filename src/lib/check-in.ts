@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MetodeCheckIn } from '../types';
+import { MetodeCheckIn, MetodeCheckOut } from '../types';
 import { JadwalEvent, rentangEvent } from './event-phase';
 
 /*
@@ -40,8 +40,34 @@ export function statusJendelaCheckIn(jadwal: JadwalEvent, sekarang: number = Dat
   return 'buka';
 }
 
-export function labelMetodeCheckIn(metode?: MetodeCheckIn): string {
+/*
+ * Jendela check-out, sama dengan pastikan_jendela_check_out di
+ * 25_check_out.sql: dibuka 30 menit sebelum acara selesai dan ditutup pada
+ * batas yang sama dengan pindai check-in.
+ */
+
+/** Check-out dibuka sekian lama sebelum acara selesai. */
+export const CHECK_OUT_SEBELUM_SELESAI_MS = 30 * 60 * 1000;
+
+export function jendelaCheckOut(jadwal: JadwalEvent): { buka: Date; tutup: Date } {
+  const { end } = rentangEvent(jadwal);
+  return {
+    buka: new Date(end - CHECK_OUT_SEBELUM_SELESAI_MS),
+    tutup: new Date(end + TUTUP_SETELAH_SELESAI_MS),
+  };
+}
+
+/** Sama artinya dengan statusJendelaCheckIn, untuk check-out. */
+export function statusJendelaCheckOut(jadwal: JadwalEvent, sekarang: number = Date.now()): StatusJendelaCheckIn {
+  const { buka, tutup } = jendelaCheckOut(jadwal);
+  if (sekarang < buka.getTime()) return 'belum-buka';
+  if (sekarang > tutup.getTime()) return 'pindai-ditutup';
+  return 'buka';
+}
+
+export function labelMetodeCheckIn(metode?: MetodeCheckIn | MetodeCheckOut): string {
   switch (metode) {
+    case 'layar': return 'QR layar';
     case 'qr': return 'Pindai QR';
     case 'kode': return 'Ketik kode';
     case 'manual': return 'Manual';

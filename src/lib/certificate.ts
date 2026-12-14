@@ -8,12 +8,16 @@ import { getEventPhase } from './event-phase';
 import { parseTicketCode } from './ticket-code';
 
 /**
- * Peserta berhak sertifikat jika sudah check-in dan event sudah selesai.
+ * Peserta berhak sertifikat jika sudah check-in (dan check-out, kalau event
+ * mewajibkannya) dan event sudah selesai. Aturan yang sama ditegakkan
+ * hadir_penuh di 25_check_out.sql.
  * "Selesai" mengikuti definisi yang sama dengan label di UI (lihat getEventPhase),
  * jadi tombol unduh tidak muncul saat kartu event masih bertanda "Berlangsung".
  */
 export function isEligibleForCertificate(rsvp: RSVP, event: Event, now: Date = new Date()): boolean {
-  return rsvp.status === 'checked-in' && getEventPhase(event, now.getTime()) === 'past';
+  return rsvp.status === 'checked-in'
+    && (!event.wajibCheckOut || !!rsvp.checkedOutAt)
+    && getEventPhase(event, now.getTime()) === 'past';
 }
 
 /** URL verifikasi publik untuk sebuah kode sertifikat (= ID RSVP). */

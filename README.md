@@ -45,7 +45,8 @@ KampusHub adalah aplikasi web terintegrasi untuk manajemen kegiatan (event) di l
    `12_batas_permintaan.sql` → `13_sertifikat.sql` → `14_tiket_dan_check_in.sql` →
    `15_batas_bayar_15_menit.sql` → `16_event_publik.sql` → `17_lindungi_pembayaran.sql` →
    `18_deskripsi_5000.sql` → `19_voucher.sql` → `20_notifikasi_check_in.sql` →
-   `21_grup_event.sql`.
+   `21_grup_event.sql` → `22_bayar_tunai.sql` → `23_petugas_event.sql` →
+   `24_kode_sertifikat_opsional.sql` → `25_check_out.sql`.
    Setelah itu, jalankan `supabase/tests/uji_akses.sql` untuk memastikan hak akses sudah
    benar. Hasil yang diharapkan: "Success. No rows returned".
 3. Salin **Project URL** dan **anon key** dari **Project Settings → API** ke `.env.local`.
