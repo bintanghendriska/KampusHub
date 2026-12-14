@@ -16,6 +16,9 @@ const PESAN_ATURAN: Record<string, string> = {
   events_harga_check: 'Harga minimal Rp 1.000, atau kosongkan untuk event gratis.',
   events_capacity_check: 'Kuota harus lebih dari 0, atau kosongkan kalau tanpa batas.',
   events_end_date_check: 'Waktu selesai harus setelah waktu mulai.',
+  pengaturan_sertifikat_huruf_check: 'Huruf ini belum diterima database. Jalankan migrasi terbaru di supabase/migrations.',
+  pengaturan_sertifikat_kode_event_check: 'Kode event harus 2 sampai 10 huruf besar atau angka, atau dikosongkan.',
+  pengaturan_sertifikat_warna_check: 'Warna nama harus kode warna seperti #FFFFFF.',
 };
 
 export enum OperationType {
