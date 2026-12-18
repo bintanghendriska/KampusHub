@@ -1,0 +1,21 @@
+# Header keamanan untuk semua halaman, dibaca Cloudflare Workers Static Assets.
+# Mengikuti OWASP Secure Headers Project.
+#
+# Content-Security-Policy yang berlaku sekarang hanya bagian yang tidak mungkin
+# mengganggu pembayaran: halaman tidak boleh dibingkai situs lain (clickjacking),
+# tidak ada plugin, dan <base> tidak bisa dibelokkan.
+#
+# Aturan lengkapnya dipasang sebagai Report-Only: browser hanya mencatat
+# pelanggaran di Console tanpa memblokir. Midtrans Snap bisa memuat sumber dari
+# domain lain, jadi uji dulu satu pembayaran sungguhan sambil membuka Console.
+# Jika tidak ada pesan "Content-Security-Policy-Report-Only", pindahkan isinya ke
+# Content-Security-Policy supaya ikut ditegakkan.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), usb=(), bluetooth=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://app.midtrans.com https://app.sandbox.midtrans.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.midtrans.com; frame-src 'self' blob: https://*.midtrans.com; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
