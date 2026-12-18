@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUKA_SEBELUM_MULAI_MS,
+  JEDA_TIKET_SAMA_MS,
+  abaikanPindaiBeruntun,
   CHECK_OUT_SEBELUM_SELESAI_MS,
   TUTUP_SETELAH_SELESAI_MS,
   jamWib,
@@ -90,5 +92,31 @@ describe('jamWib', () => {
   it('menampilkan jam di zona Asia/Jakarta, apa pun zona komputernya', () => {
     expect(jamWib('2026-10-10T01:15:00Z')).toBe('08.15');
     expect(jamWib(new Date('2026-10-10T16:05:00Z'))).toBe('23.05');
+  });
+});
+
+describe('abaikanPindaiBeruntun', () => {
+  const t0 = 1_000_000;
+  const terakhir = { kunci: 'masuk:7F3K9Q2M', waktu: t0 };
+
+  it('memproses pindai pertama', () => {
+    expect(abaikanPindaiBeruntun(null, 'masuk:7F3K9Q2M', t0)).toBe(false);
+  });
+
+  it('mengabaikan tiket yang sama selama masih di depan kamera', () => {
+    expect(abaikanPindaiBeruntun(terakhir, 'masuk:7F3K9Q2M', t0 + 500)).toBe(true);
+    expect(abaikanPindaiBeruntun(terakhir, 'masuk:7F3K9Q2M', t0 + JEDA_TIKET_SAMA_MS - 1)).toBe(true);
+  });
+
+  it('memproses lagi tiket yang sama setelah jeda lewat, supaya pemakaian ulang tetap ketahuan', () => {
+    expect(abaikanPindaiBeruntun(terakhir, 'masuk:7F3K9Q2M', t0 + JEDA_TIKET_SAMA_MS)).toBe(false);
+  });
+
+  it('langsung memproses tiket lain', () => {
+    expect(abaikanPindaiBeruntun(terakhir, 'masuk:AB2CD3EF', t0 + 100)).toBe(false);
+  });
+
+  it('membedakan check-in dan check-out untuk tiket yang sama', () => {
+    expect(abaikanPindaiBeruntun(terakhir, 'keluar:7F3K9Q2M', t0 + 100)).toBe(false);
   });
 });

@@ -13,18 +13,23 @@ import { rsvpService } from '../services/rsvpService';
 import { petugasService } from '../services/petugasService';
 import { aksesEvent } from '../lib/petugas';
 import { Event, RSVP } from '../types';
-import { CheckCircle, AlertCircle, AlertTriangle, ScanLine, Search, Keyboard, MonitorUp } from 'lucide-react';
+import { CheckCircle, AlertCircle, AlertTriangle, LogOut, ScanLine, Search, Keyboard, MonitorUp } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { BackButton } from '../components/ui/BackButton';
 import { StatusPill } from '../components/ui/StatusPill';
 import { PhaseTag } from '../components/ui/PhaseTag';
 import { getEventPhase } from '../lib/event-phase';
-import { jamWib, jendelaCheckIn, jendelaCheckOut, labelMetodeCheckIn, statusJendelaCheckIn, statusJendelaCheckOut } from '../lib/check-in';
+import { abaikanPindaiBeruntun, jamWib, jendelaCheckIn, jendelaCheckOut, labelMetodeCheckIn, statusJendelaCheckIn, statusJendelaCheckOut } from '../lib/check-in';
 import { formatKodeTiket, normalisasiKodeTiket } from '../lib/ticket-code';
 import { keteranganPeserta } from '../lib/peserta';
 import { usePageTitle } from '../lib/usePageTitle';
 import { useKembali } from '../lib/useKembali';
 import { cn } from '../lib/utils';
+
+/** Kamera berhenti sebentar setelah satu tiket supaya petugas sempat membaca hasilnya. */
+const JEDA_LANJUT_PINDAI_MS = 1_500;
+/** Lama hasil pindai tampil sebelum hilang sendiri. */
+const TAMPIL_HASIL_MS = 6_000;
 
 type HasilTampil =
   | { jenis: 'baru' | 'ulang'; peserta: RSVP }
@@ -57,6 +62,12 @@ export function TicketScanner() {
   const [mode, setMode] = useState<'masuk' | 'keluar'>('masuk');
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const prosesPindaiRef = useRef<(kode: string) => Promise<void>>(async () => {});
+  // Kamera membaca QR berkali-kali per detik. Tanpa kunci ini, satu tiket
+  // yang masih diarahkan ke kamera dikirim ulang dan tampil "sudah check-in".
+  const sedangPindaiRef = useRef(false);
+  const pindaiTerakhirRef = useRef<{ kunci: string; waktu: number } | null>(null);
+  const timerHasilRef = useRef<number | undefined>(undefined);
+  const timerLanjutRef = useRef<number | undefined>(undefined);
   usePageTitle('Scanner Tiket');
 
   useEffect(() => {
@@ -107,6 +118,8 @@ export function TicketScanner() {
   /** Mengembalikan true kalau check-in tercatat, baik baru maupun ulang. */
   const prosesKode = async (kode: string, cara: 'qr' | 'kode'): Promise<boolean> => {
     if (!event) return false;
+    // Hasil baru jangan sampai ikut terhapus oleh pengatur waktu hasil sebelumnya.
+    window.clearTimeout(timerHasilRef.current);
     try {
       const h = keluar
         ? await rsvpService.checkOutRSVP(event.id, kode, cara)
@@ -125,15 +138,37 @@ export function TicketScanner() {
   // Pemindai memanggil versi terbaru fungsi ini lewat ref, tanpa perlu
   // dipasang ulang setiap kali daftar peserta berubah.
   useEffect(() => {
-    prosesPindaiRef.current = async (kode: string) => {
-      scannerRef.current?.pause();
-      await prosesKode(kode, 'qr');
-      setTimeout(() => {
-        setHasil(null);
-        scannerRef.current?.resume();
-      }, 3000);
+    prosesPindaiRef.current = async (teks: string) => {
+      // Satu tiket diproses sampai selesai sebelum tiket berikutnya diterima.
+      if (sedangPindaiRef.current) return;
+      const kunci = `${mode}:${normalisasiKodeTiket(teks) ?? teks.trim()}`;
+      // Tiket yang baru saja dicatat dan masih ada di depan kamera diabaikan.
+      // Hasilnya tetap tampil, jadi petugas tidak melihat "sudah check-in"
+      // palsu untuk orang yang barusan berhasil.
+      if (abaikanPindaiBeruntun(pindaiTerakhirRef.current, kunci)) return;
+
+      sedangPindaiRef.current = true;
+      // pause() melempar galat jika pemindai tidak sedang memakai kamera,
+      // misalnya saat memindai dari berkas gambar. Tiketnya tetap diproses.
+      try { scannerRef.current?.pause(); } catch { /* tidak sedang memindai */ }
+      try {
+        await prosesKode(teks, 'qr');
+      } finally {
+        pindaiTerakhirRef.current = { kunci, waktu: Date.now() };
+        timerHasilRef.current = window.setTimeout(() => setHasil(null), TAMPIL_HASIL_MS);
+        timerLanjutRef.current = window.setTimeout(() => {
+          try { scannerRef.current?.resume(); } catch { /* sudah berjalan atau sudah ditutup */ }
+          sedangPindaiRef.current = false;
+        }, JEDA_LANJUT_PINDAI_MS);
+      }
     };
   });
+
+  // Pengatur waktu tidak boleh berjalan setelah halaman ditinggalkan.
+  useEffect(() => () => {
+    window.clearTimeout(timerHasilRef.current);
+    window.clearTimeout(timerLanjutRef.current);
+  }, []);
 
   useEffect(() => {
     if (loading || !event || !bolehPindai) return;
@@ -182,6 +217,7 @@ export function TicketScanner() {
 
   const checkInManual = async (peserta: RSVP) => {
     if (!event) return;
+    window.clearTimeout(timerHasilRef.current);
     setMemprosesId(peserta.userId);
     try {
       const h = keluar
@@ -257,7 +293,10 @@ export function TicketScanner() {
                 type="button"
                 aria-pressed={mode === m}
                 onClick={() => { setMode(m); setHasil(null); setKonfirmasiId(null); }}
-                className={cn('min-h-10 rounded-md px-4 text-sm font-bold text-ink', mode === m && 'bg-stabilo')}
+                className={cn(
+                  'min-h-10 rounded-md px-4 text-sm font-bold text-ink',
+                  mode === m && (m === 'keluar' ? 'bg-pulpen text-white' : 'bg-stabilo'),
+                )}
               >
                 {m === 'masuk' ? 'Check-in' : 'Check-out'}
               </button>
@@ -317,18 +356,31 @@ export function TicketScanner() {
               aria-live="polite"
               className={cn(
                 'p-4 rounded-lg border-2 border-ink flex items-start gap-3 text-ink',
-                hasil.jenis === 'baru' && 'bg-daun',
+                // Check-in berhasil hijau, check-out berhasil biru, supaya petugas
+                // langsung tahu mode yang sedang dipakai tanpa membaca teksnya.
+                hasil.jenis === 'baru' && (keluar ? 'bg-pulpen text-white' : 'bg-daun'),
                 hasil.jenis === 'ulang' && 'bg-stabilo',
                 hasil.jenis === 'galat' && 'bg-spidol',
               )}
             >
-              {hasil.jenis === 'baru' && <CheckCircle size={24} className="shrink-0" />}
+              {hasil.jenis === 'baru' && (keluar
+                ? <LogOut size={24} className="shrink-0" />
+                : <CheckCircle size={24} className="shrink-0" />)}
               {hasil.jenis === 'ulang' && <AlertTriangle size={24} className="shrink-0" />}
               {hasil.jenis === 'galat' && <AlertCircle size={24} className="shrink-0" />}
               {hasil.jenis === 'galat' ? (
                 <p className="font-bold">Gagal {aksi}. {hasil.pesan}</p>
               ) : (
                 <div className="space-y-0.5">
+                  <span
+                    className={cn(
+                      'sticker mb-1',
+                      // Di kotak biru penandanya putih, di kotak kuning penandanya biru.
+                      !keluar ? 'bg-white text-ink' : hasil.jenis === 'baru' ? 'bg-white text-pulpen' : 'bg-pulpen text-white',
+                    )}
+                  >
+                    {keluar ? 'Check-out' : 'Check-in'}
+                  </span>
                   <p className="font-bold">
                     {hasil.jenis === 'baru' ? `Berhasil ${aksi}: ` : `Sudah ${aksi} sebelumnya: `}
                     {hasil.peserta.userName}
@@ -432,7 +484,7 @@ export function TicketScanner() {
                     */}
                   {hadir ? (
                     <div className="ml-auto shrink-0 text-right space-y-1">
-                      <StatusPill status="checked-in" label={keluar ? 'Check-out' : 'Hadir'} />
+                      <StatusPill status={keluar ? 'checked-out' : 'checked-in'} label={keluar ? 'Check-out' : 'Hadir'} />
                       {jam && (
                         <p className="stamp text-ink/60">
                           {jamWib(jam)} · {labelMetodeCheckIn(keluar ? rsvp.metodeCheckOut : rsvp.metodeCheckIn)}

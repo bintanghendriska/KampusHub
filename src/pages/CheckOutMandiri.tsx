@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, LogOut } from 'lucide-react';
 import { rsvpService } from '../services/rsvpService';
 import { jamWib } from '../lib/check-in';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -41,7 +41,10 @@ export function CheckOutMandiri() {
         )}
         {hasil && (
           <>
-            <CheckCircle2 size={48} className="mx-auto text-ink" aria-hidden="true" />
+            {/* Biru, warna khusus check-out; check-in memakai hijau. */}
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl border-2 border-ink bg-pulpen text-white shadow-sticker">
+              <LogOut size={32} aria-hidden="true" />
+            </div>
             <h2 className="editorial-title text-3xl text-ink">
               {hasil.ulang ? 'Sudah check-out' : 'Check-out berhasil'}
             </h2>

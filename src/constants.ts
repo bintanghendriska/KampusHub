@@ -20,6 +20,7 @@ export const STATUS_LABELS: Record<string, string> = {
   registered: 'Terdaftar',
   waitlist: 'Daftar tunggu',
   'checked-in': 'Sudah hadir',
+  'checked-out': 'Sudah check-out',
 };
 
 /**

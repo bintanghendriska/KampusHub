@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Check, CheckCheck, Clock, Hourglass, Ticket, X, type LucideIcon } from 'lucide-react';
+import { Check, CheckCheck, Clock, Hourglass, LogOut, Ticket, X, type LucideIcon } from 'lucide-react';
 import { STATUS_LABELS } from '../../constants';
 import { cn } from '../../lib/utils';
 
-export type StatusKind = 'pending' | 'approved' | 'rejected' | 'registered' | 'waitlist' | 'checked-in';
+export type StatusKind = 'pending' | 'approved' | 'rejected' | 'registered' | 'waitlist' | 'checked-in' | 'checked-out';
 
 const STYLES: Record<StatusKind, { className: string; icon: LucideIcon }> = {
   pending: { className: 'bg-stabilo text-ink', icon: Clock },
@@ -16,6 +16,8 @@ const STYLES: Record<StatusKind, { className: string; icon: LucideIcon }> = {
   registered: { className: 'bg-white text-ink', icon: Ticket },
   waitlist: { className: 'bg-stiker text-ink', icon: Hourglass },
   'checked-in': { className: 'bg-ink text-white', icon: CheckCheck },
+  // Biru khusus check-out, supaya tidak tertukar dengan check-in sekilas pandang.
+  'checked-out': { className: 'bg-pulpen text-white', icon: LogOut },
 };
 
 /**

@@ -83,3 +83,23 @@ export function jamWib(waktu: string | Date): string {
     timeZone: 'Asia/Jakarta',
   });
 }
+
+/** Tiket yang sama dalam rentang ini dianggap masih tiket yang tadi, bukan pindai ulang. */
+export const JEDA_TIKET_SAMA_MS = 10_000;
+
+/**
+ * Kamera membaca QR berkali-kali per detik, dan peserta sering masih
+ * mengarahkan ponselnya ke kamera setelah tercatat. Bacaan seperti itu bukan
+ * pindai ulang, jadi tidak dikirim lagi ke database. Jika dikirim, petugas
+ * melihat "sudah check-in sebelumnya" untuk orang yang barusan berhasil.
+ *
+ * Pindai ulang sungguhan, misalnya tangkapan layar tiket yang dipakai orang
+ * lain, tetap terdeteksi karena datang setelah jeda ini lewat.
+ */
+export function abaikanPindaiBeruntun(
+  terakhir: { kunci: string; waktu: number } | null,
+  kunci: string,
+  sekarang: number = Date.now(),
+): boolean {
+  return !!terakhir && terakhir.kunci === kunci && sekarang - terakhir.waktu < JEDA_TIKET_SAMA_MS;
+}

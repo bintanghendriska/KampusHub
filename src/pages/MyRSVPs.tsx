@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown, CheckCircle2, ScanLine, Banknote, BadgeCheck } from 'lucide-react';
+import { MapPin, Eye, QrCode, X, Award, CalendarPlus, Ticket, Download, Hourglass, History, ChevronDown, CheckCircle2, ScanLine, Banknote, BadgeCheck, LogOut } from 'lucide-react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
@@ -194,7 +194,10 @@ function TicketModal({
               </span>
             )}
             {jamPulang && (
-              <span className="stamp text-ink/80">Check-out {format(new Date(jamPulang), 'HH.mm', { locale: localeId })} WIB</span>
+              <span className="sticker mt-1 bg-pulpen text-white">
+                <LogOut size={12} strokeWidth={3} aria-hidden="true" />
+                Check-out {format(new Date(jamPulang), 'HH.mm', { locale: localeId })} WIB
+              </span>
             )}
             {baruSaja && <span className="text-xs font-bold text-ink/80">Baru saja dicatat panitia</span>}
           </div>
